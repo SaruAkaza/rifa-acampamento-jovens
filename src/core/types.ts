@@ -2,6 +2,9 @@ import type { PrismaClient } from "@prisma/client";
 
 export type CampaignStatus = "DRAFT" | "ACTIVE" | "CLOSED";
 export type NumberStatus = "AVAILABLE" | "RESERVED" | "PAID";
+export type PixMode = "STATIC" | "AUTOMATIC";
+export type PaymentMethod = "PIX" | "CASH";
+export type OrderStatus = "RESERVED" | "PAID" | "EXPIRED" | "CANCELLED";
 
 export interface PublicCampaignImage {
   id: string;
@@ -50,6 +53,8 @@ export interface PublicCampaignDetail {
   unitPriceCents: number;
   maxNumbersPerOrder: number;
   reservationExpirationMinutes: number;
+  pixMode: PixMode;
+  acceptsCash: boolean;
   images: PublicCampaignImage[];
   counters: CampaignCounters;
   numbers: PublicCampaignNumber[];
@@ -85,6 +90,39 @@ export interface QuickPickResult extends SelectionSummary {
   pickedNumbers: SelectedNumberItem[];
 }
 
+export interface CreateOrderInput {
+  campaignSlug: string;
+  numbers: number[];
+  participantName: string;
+  participantWhatsapp: string;
+  participantEmail?: string | null;
+  paymentMethod: PaymentMethod;
+}
+
+export interface PublicOrderDetail {
+  publicCode: string;
+  campaignSlug: string;
+  campaignTitle: string;
+  campaignSubtitle: string;
+  participantName: string;
+  paymentMethod: PaymentMethod;
+  pixMode: PixMode;
+  status: OrderStatus;
+  unitPriceCents: number;
+  quantity: number;
+  totalCents: number;
+  numbers: SelectedNumberItem[];
+  createdAt: string;
+  expiresAt: string;
+  paidAt: string | null;
+  pixCopyPaste: string | null;
+  pixQrCodeDataUrl: string | null;
+}
+
+export interface ExpireReservationsResult {
+  expiredCount: number;
+}
+
 export type CoreErrorCode =
   | "CAMPAIGN_NOT_FOUND"
   | "CAMPAIGN_NOT_ACTIVE"
@@ -92,7 +130,13 @@ export type CoreErrorCode =
   | "INVALID_QUANTITY"
   | "ORDER_LIMIT_EXCEEDED"
   | "NUMBERS_UNAVAILABLE"
-  | "INSUFFICIENT_AVAILABLE_NUMBERS";
+  | "INSUFFICIENT_AVAILABLE_NUMBERS"
+  | "INVALID_PARTICIPANT_NAME"
+  | "INVALID_WHATSAPP"
+  | "INVALID_EMAIL"
+  | "INVALID_PAYMENT_METHOD"
+  | "PAYMENT_METHOD_NOT_AVAILABLE"
+  | "PIX_NOT_CONFIGURED";
 
 export interface CoreError {
   code: CoreErrorCode;
@@ -114,6 +158,7 @@ export interface SeedResult {
 export interface CoreDependencies {
   prisma: PrismaClient;
   random?: () => number;
+  clock?: () => Date;
 }
 
 export interface Core {
@@ -122,4 +167,7 @@ export interface Core {
   getPublicCampaignBySlug(slug: string): Promise<PublicCampaignDetail | null>;
   previewSelection(input: PreviewSelectionInput): Promise<CoreResult<SelectionSummary>>;
   quickPickNumbers(input: QuickPickInput): Promise<CoreResult<QuickPickResult>>;
+  createOrder(input: CreateOrderInput): Promise<CoreResult<PublicOrderDetail>>;
+  getPublicOrderByCode(publicCode: string): Promise<PublicOrderDetail | null>;
+  expireOverdueReservations(): Promise<ExpireReservationsResult>;
 }

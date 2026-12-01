@@ -1,22 +1,39 @@
+import { Prisma } from "@prisma/client";
+import { reconcileExpiredOrders } from "./expiration";
 import { formatNumberLabel } from "./format";
+import { buildStaticPixBrCode } from "./pix-brcode";
+import { generatePixQrCodeDataUrl } from "./qrcode";
 import { seedInitialData as runSeedInitialData } from "./seed";
 import type {
   CampaignCounters,
   CampaignStatus,
   Core,
-  CoreError,
   CoreDependencies,
+  CoreError,
   CoreResult,
+  CreateOrderInput,
+  ExpireReservationsResult,
   NumberStatus,
+  OrderStatus,
+  PaymentMethod,
+  PixMode,
   PreviewSelectionInput,
   PublicCampaignDetail,
   PublicCampaignNumber,
   PublicCampaignSummary,
+  PublicOrderDetail,
   QuickPickInput,
   QuickPickResult,
   SelectedNumberItem,
   SelectionSummary,
 } from "./types";
+import { validateOrderParticipantInput } from "./validation";
+
+const PUBLIC_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const PUBLIC_CODE_SUFFIX_LENGTH = 6;
+const MAX_TRANSACTION_ATTEMPTS = 5;
+
+class RetryOrderTransactionError extends Error {}
 
 function fail<T>(error: CoreError): CoreResult<T> {
   return { ok: false, error };
@@ -27,6 +44,21 @@ function toCampaignStatus(rawStatus: string): CampaignStatus {
     return rawStatus;
   }
   return "DRAFT";
+}
+
+function toPixMode(rawPixMode: string): PixMode {
+  return rawPixMode === "AUTOMATIC" ? "AUTOMATIC" : "STATIC";
+}
+
+function toPaymentMethod(rawMethod: string): PaymentMethod {
+  return rawMethod === "CASH" ? "CASH" : "PIX";
+}
+
+function toOrderStatus(rawStatus: string): OrderStatus {
+  if (rawStatus === "PAID" || rawStatus === "EXPIRED" || rawStatus === "CANCELLED") {
+    return rawStatus;
+  }
+  return "RESERVED";
 }
 
 function normalizeUniqueNumbers(numbers: number[]): number[] {
@@ -113,20 +145,133 @@ function buildCounters(
   };
 }
 
+function generatePublicCodeCandidate(random: () => number, attempt: number): string {
+  let suffix = "";
+  for (let pos = 0; pos < PUBLIC_CODE_SUFFIX_LENGTH; pos += 1) {
+    const rawIndex = Math.floor(random() * PUBLIC_CODE_ALPHABET.length);
+    const baseIndex = Math.max(0, Math.min(PUBLIC_CODE_ALPHABET.length - 1, rawIndex));
+    const shiftedIndex =
+      attempt === 0
+        ? baseIndex
+        : (baseIndex + attempt + pos) % PUBLIC_CODE_ALPHABET.length;
+    suffix += PUBLIC_CODE_ALPHABET[shiftedIndex];
+  }
+  return `PED${suffix}`;
+}
+
+function parseRequestedNumbers(
+  requestedNumbersJson: string,
+  allocations: Array<{ number: number }>,
+): number[] {
+  try {
+    const parsed = JSON.parse(requestedNumbersJson) as unknown;
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      const valid = parsed.filter((item): item is number => Number.isInteger(item));
+      if (valid.length > 0) {
+        return normalizeUniqueNumbers(valid);
+      }
+    }
+  } catch {
+    // Fallback to active allocations when JSON is absent or malformed.
+  }
+
+  return normalizeUniqueNumbers(allocations.map((allocation) => allocation.number));
+}
+
+function isRetryableConcurrencyError(error: unknown): boolean {
+  if (error instanceof RetryOrderTransactionError) {
+    return true;
+  }
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+    return true;
+  }
+  if (error instanceof Error && /SQLITE_BUSY|database is locked/i.test(error.message)) {
+    return true;
+  }
+  return false;
+}
+
+function isUniqueConstraintViolation(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    return true;
+  }
+  if (error instanceof Error && /UNIQUE constraint failed/i.test(error.message)) {
+    return true;
+  }
+  return false;
+}
+
+function formatPublicOrder(order: {
+  publicCode: string;
+  participantName: string;
+  paymentMethod: string;
+  totalCents: number;
+  status: string;
+  requestedNumbersJson: string;
+  pixCopyPaste: string | null;
+  pixQrCodeDataUrl: string | null;
+  expiresAt: Date;
+  paidAt: Date | null;
+  createdAt: Date;
+  campaign: {
+    slug: string;
+    title: string;
+    subtitle: string;
+    pixMode: string;
+    totalNumbers: number;
+    unitPriceCents: number;
+  };
+  allocations: Array<{ number: number }>;
+}): PublicOrderDetail {
+  const status = toOrderStatus(order.status);
+  const paymentMethod = toPaymentMethod(order.paymentMethod);
+  const numbers = parseRequestedNumbers(order.requestedNumbersJson, order.allocations);
+  const showPixInstructions = status === "RESERVED" && paymentMethod === "PIX";
+
+  return {
+    publicCode: order.publicCode,
+    campaignSlug: order.campaign.slug,
+    campaignTitle: order.campaign.title,
+    campaignSubtitle: order.campaign.subtitle,
+    participantName: order.participantName,
+    paymentMethod,
+    pixMode: toPixMode(order.campaign.pixMode),
+    status,
+    unitPriceCents: order.campaign.unitPriceCents,
+    quantity: numbers.length,
+    totalCents: order.totalCents,
+    numbers: buildSelectionItems(numbers, order.campaign.totalNumbers),
+    createdAt: order.createdAt.toISOString(),
+    expiresAt: order.expiresAt.toISOString(),
+    paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+    pixCopyPaste: showPixInstructions ? order.pixCopyPaste : null,
+    pixQrCodeDataUrl: showPixInstructions ? order.pixQrCodeDataUrl : null,
+  };
+}
+
 export function createCore(deps: CoreDependencies): Core {
   const { prisma } = deps;
   const random = deps.random ?? Math.random;
+  const clock = deps.clock ?? (() => new Date());
 
-  async function findActiveCampaignForSelection(slug: string) {
+  async function findActiveCampaignForOrder(slug: string) {
     const campaign = await prisma.campaign.findUnique({
       where: { slug },
       select: {
         id: true,
         slug: true,
+        title: true,
+        subtitle: true,
         status: true,
         totalNumbers: true,
         unitPriceCents: true,
         maxNumbersPerOrder: true,
+        reservationExpirationMinutes: true,
+        pixMode: true,
+        acceptsCash: true,
+        pixKey: true,
+        pixReceiverName: true,
+        pixReceiverCity: true,
       },
     });
 
@@ -152,7 +297,14 @@ export function createCore(deps: CoreDependencies): Core {
       return runSeedInitialData(prisma);
     },
 
+    async expireOverdueReservations(): Promise<ExpireReservationsResult> {
+      const expiredCount = await reconcileExpiredOrders(prisma, clock());
+      return { expiredCount };
+    },
+
     async listActiveCampaigns(): Promise<PublicCampaignSummary[]> {
+      await reconcileExpiredOrders(prisma, clock());
+
       const campaigns = await prisma.campaign.findMany({
         where: { status: "ACTIVE" },
         orderBy: { createdAt: "asc" },
@@ -198,6 +350,8 @@ export function createCore(deps: CoreDependencies): Core {
     },
 
     async getPublicCampaignBySlug(slug: string): Promise<PublicCampaignDetail | null> {
+      await reconcileExpiredOrders(prisma, clock());
+
       const campaign = await prisma.campaign.findUnique({
         where: { slug },
         include: {
@@ -265,6 +419,8 @@ export function createCore(deps: CoreDependencies): Core {
         unitPriceCents: campaign.unitPriceCents,
         maxNumbersPerOrder: campaign.maxNumbersPerOrder,
         reservationExpirationMinutes: campaign.reservationExpirationMinutes,
+        pixMode: toPixMode(campaign.pixMode),
+        acceptsCash: campaign.acceptsCash,
         images: campaign.images.map((img) => ({
           id: img.id,
           url: img.url,
@@ -279,7 +435,9 @@ export function createCore(deps: CoreDependencies): Core {
     async previewSelection(
       input: PreviewSelectionInput,
     ): Promise<CoreResult<SelectionSummary>> {
-      const campaignResult = await findActiveCampaignForSelection(input.campaignSlug);
+      await reconcileExpiredOrders(prisma, clock());
+
+      const campaignResult = await findActiveCampaignForOrder(input.campaignSlug);
       if (!campaignResult.ok) {
         return campaignResult;
       }
@@ -342,7 +500,9 @@ export function createCore(deps: CoreDependencies): Core {
         });
       }
 
-      const campaignResult = await findActiveCampaignForSelection(input.campaignSlug);
+      await reconcileExpiredOrders(prisma, clock());
+
+      const campaignResult = await findActiveCampaignForOrder(input.campaignSlug);
       if (!campaignResult.ok) {
         return campaignResult;
       }
@@ -429,6 +589,257 @@ export function createCore(deps: CoreDependencies): Core {
           selectedNumbers: buildSelectionItems(mergedSelected, campaign.totalNumbers),
         },
       };
+    },
+
+    async createOrder(
+      input: CreateOrderInput,
+    ): Promise<CoreResult<PublicOrderDetail>> {
+      const participantResult = validateOrderParticipantInput({
+        participantName: input.participantName,
+        participantWhatsapp: input.participantWhatsapp,
+        participantEmail: input.participantEmail,
+        paymentMethod: input.paymentMethod,
+      });
+      if (!participantResult.ok) {
+        return fail(participantResult.error);
+      }
+      const participant = participantResult.data;
+
+      if (!Array.isArray(input.numbers) || input.numbers.length === 0) {
+        return fail({
+          code: "INVALID_NUMBERS",
+          message: "Selecione ao menos 1 Número para finalizar o Pedido.",
+        });
+      }
+
+      const campaignResult = await findActiveCampaignForOrder(input.campaignSlug);
+      if (!campaignResult.ok) {
+        return campaignResult;
+      }
+      const campaign = campaignResult.data;
+
+      const uniqueNumbers = normalizeUniqueNumbers(input.numbers);
+      const numbersError = validateSelectionNumbers(
+        uniqueNumbers,
+        campaign.totalNumbers,
+        campaign.maxNumbersPerOrder,
+      );
+      if (numbersError) {
+        return fail(numbersError);
+      }
+
+      if (participant.paymentMethod === "CASH" && !campaign.acceptsCash) {
+        return fail({
+          code: "PAYMENT_METHOD_NOT_AVAILABLE",
+          message: "Esta Campanha não aceita pagamento em Dinheiro.",
+        });
+      }
+
+      const pixMode = toPixMode(campaign.pixMode);
+      const pixKey = campaign.pixKey?.trim() ?? "";
+      const pixReceiverName = campaign.pixReceiverName?.trim() ?? "";
+      const pixReceiverCity = campaign.pixReceiverCity?.trim() ?? "";
+
+      if (
+        participant.paymentMethod === "PIX" &&
+        (pixMode !== "STATIC" || !pixKey || !pixReceiverName || !pixReceiverCity)
+      ) {
+        return fail({
+          code: "PIX_NOT_CONFIGURED",
+          message: "O pagamento via Pix Estático ainda não está configurado nesta Campanha.",
+        });
+      }
+
+      const totalCents = uniqueNumbers.length * campaign.unitPriceCents;
+      const requestedNumbersJson = JSON.stringify(uniqueNumbers);
+
+      for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
+        const now = clock();
+        const expiresAt = new Date(
+          now.getTime() + campaign.reservationExpirationMinutes * 60_000,
+        );
+        const publicCode = generatePublicCodeCandidate(random, attempt);
+
+        let pixCopyPaste: string | null = null;
+        let pixQrCodeDataUrl: string | null = null;
+        if (participant.paymentMethod === "PIX") {
+          pixCopyPaste = buildStaticPixBrCode({
+            pixKey,
+            receiverName: pixReceiverName,
+            receiverCity: pixReceiverCity,
+            amountCents: totalCents,
+            txid: publicCode,
+          });
+          pixQrCodeDataUrl = await generatePixQrCodeDataUrl(pixCopyPaste);
+        }
+
+        try {
+          const txResult = await prisma.$transaction(async (tx) => {
+            // Reconcile first inside the transaction so expired holds are freed
+            // and SQLite acquires the write lock up front before reading availability.
+            await reconcileExpiredOrders(tx, now);
+
+            const currentCampaign = await tx.campaign.findUnique({
+              where: { id: campaign.id },
+              select: { status: true },
+            });
+            if (!currentCampaign || currentCampaign.status !== "ACTIVE") {
+              return fail<PublicOrderDetail>({
+                code: "CAMPAIGN_NOT_ACTIVE",
+                message: "Esta Campanha não está aberta para novas seleções.",
+              });
+            }
+
+            const occupied = await tx.numberAllocation.findMany({
+              where: {
+                campaignId: campaign.id,
+                number: { in: uniqueNumbers },
+                order: {
+                  status: { in: ["RESERVED", "PAID"] },
+                },
+              },
+              select: { number: true },
+              orderBy: { number: "asc" },
+            });
+
+            if (occupied.length > 0) {
+              return fail<PublicOrderDetail>({
+                code: "NUMBERS_UNAVAILABLE",
+                message:
+                  "Alguns Números selecionados acabaram de ser reservados ou pagos por outro Participante.",
+                unavailableNumbers: occupied.map((item) => item.number),
+              });
+            }
+
+            const existingCode = await tx.order.findUnique({
+              where: { publicCode },
+              select: { id: true },
+            });
+            if (existingCode) {
+              throw new RetryOrderTransactionError("publicCode collision");
+            }
+
+            const createdOrder = await tx.order.create({
+              data: {
+                publicCode,
+                campaignId: campaign.id,
+                participantName: participant.participantName,
+                participantWhatsapp: participant.participantWhatsapp,
+                participantEmail: participant.participantEmail,
+                paymentMethod: participant.paymentMethod,
+                totalCents,
+                status: "RESERVED",
+                requestedNumbersJson,
+                pixCopyPaste,
+                pixQrCodeDataUrl,
+                expiresAt,
+                createdAt: now,
+                updatedAt: now,
+                allocations: {
+                  create: uniqueNumbers.map((number) => ({
+                    campaignId: campaign.id,
+                    number,
+                    createdAt: now,
+                  })),
+                },
+              },
+              include: {
+                campaign: {
+                  select: {
+                    slug: true,
+                    title: true,
+                    subtitle: true,
+                    pixMode: true,
+                    totalNumbers: true,
+                    unitPriceCents: true,
+                  },
+                },
+                allocations: {
+                  select: { number: true },
+                  orderBy: { number: "asc" },
+                },
+              },
+            });
+
+            return {
+              ok: true as const,
+              data: formatPublicOrder(createdOrder),
+            };
+          });
+
+          return txResult;
+        } catch (error) {
+          if (isUniqueConstraintViolation(error)) {
+            const occupied = await prisma.numberAllocation.findMany({
+              where: {
+                campaignId: campaign.id,
+                number: { in: uniqueNumbers },
+                order: {
+                  status: { in: ["RESERVED", "PAID"] },
+                },
+              },
+              select: { number: true },
+              orderBy: { number: "asc" },
+            });
+
+            if (occupied.length > 0) {
+              return fail({
+                code: "NUMBERS_UNAVAILABLE",
+                message:
+                  "Alguns Números selecionados acabaram de ser reservados ou pagos por outro Participante.",
+                unavailableNumbers: occupied.map((item) => item.number),
+              });
+            }
+
+            if (attempt < MAX_TRANSACTION_ATTEMPTS - 1) {
+              continue;
+            }
+          }
+
+          if (isRetryableConcurrencyError(error) && attempt < MAX_TRANSACTION_ATTEMPTS - 1) {
+            continue;
+          }
+
+          throw error;
+        }
+      }
+
+      throw new Error("Não foi possível concluir a reserva atômica do Pedido.");
+    },
+
+    async getPublicOrderByCode(publicCode: string): Promise<PublicOrderDetail | null> {
+      const normalizedCode = publicCode.trim().toUpperCase();
+      if (!normalizedCode) {
+        return null;
+      }
+
+      await reconcileExpiredOrders(prisma, clock());
+
+      const order = await prisma.order.findUnique({
+        where: { publicCode: normalizedCode },
+        include: {
+          campaign: {
+            select: {
+              slug: true,
+              title: true,
+              subtitle: true,
+              pixMode: true,
+              totalNumbers: true,
+              unitPriceCents: true,
+            },
+          },
+          allocations: {
+            select: { number: true },
+            orderBy: { number: "asc" },
+          },
+        },
+      });
+
+      if (!order) {
+        return null;
+      }
+
+      return formatPublicOrder(order);
     },
   };
 }

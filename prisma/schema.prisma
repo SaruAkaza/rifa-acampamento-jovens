@@ -53,23 +53,27 @@ model CampaignImage {
 }
 
 model Order {
-  id                  String             @id @default(cuid())
-  publicCode          String             @unique
-  campaignId          String
-  participantName     String
-  participantWhatsapp String
-  participantEmail    String?
-  paymentMethod       String
-  totalCents          Int
-  status              String             @default("RESERVED")
-  expiresAt           DateTime
-  paidAt              DateTime?
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
-  campaign            Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  allocations         NumberAllocation[]
+  id                   String             @id @default(cuid())
+  publicCode           String             @unique
+  campaignId           String
+  participantName      String
+  participantWhatsapp  String
+  participantEmail     String?
+  paymentMethod        String
+  totalCents           Int
+  status               String             @default("RESERVED")
+  requestedNumbersJson String             @default("[]")
+  pixCopyPaste         String?
+  pixQrCodeDataUrl     String?
+  expiresAt            DateTime
+  paidAt               DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  campaign             Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  allocations          NumberAllocation[]
 
   @@index([campaignId, status])
+  @@index([campaignId, status, expiresAt])
 }
 
 model NumberAllocation {

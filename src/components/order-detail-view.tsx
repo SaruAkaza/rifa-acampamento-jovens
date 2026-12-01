@@ -1,0 +1,356 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { formatCurrencyBrl, type OrderStatus, type PublicOrderDetail } from "@/core/client";
+
+interface OrderDetailViewProps {
+  initialOrder: PublicOrderDetail;
+}
+
+const STATUS_BADGE: Record<
+  OrderStatus,
+  { label: string; className: string }
+> = {
+  RESERVED: {
+    label: "Reserva ativa",
+    className: "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]",
+  },
+  PAID: {
+    label: "Pago",
+    className: "border-[#166534]/30 bg-[#E8F5EC] text-[#166534]",
+  },
+  EXPIRED: {
+    label: "Reserva expirada",
+    className: "border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]",
+  },
+  CANCELLED: {
+    label: "Cancelado",
+    className: "border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]",
+  },
+};
+
+function formatCountdown(remainingMs: number): string {
+  const totalSeconds = Math.max(0, Math.floor(remainingMs / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  }
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function formatDateTimePtBr(isoString: string): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(isoString));
+}
+
+export function OrderDetailView({ initialOrder }: OrderDetailViewProps) {
+  const [order, setOrder] = useState<PublicOrderDetail>(initialOrder);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [copiedPix, setCopiedPix] = useState(false);
+
+  const refreshOrder = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `/api/pedidos/${encodeURIComponent(order.publicCode)}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) {
+        return;
+      }
+      const next = (await response.json()) as PublicOrderDetail;
+      setOrder(next);
+    } catch {
+      // Ignore transient network errors while polling order status.
+    }
+  }, [order.publicCode]);
+
+  useEffect(() => {
+    if (order.status !== "RESERVED") {
+      return;
+    }
+
+    const expiresAtMs = new Date(order.expiresAt).getTime();
+    let triggeredExpiryRefresh = false;
+
+    const tickId = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= expiresAtMs && !triggeredExpiryRefresh) {
+        triggeredExpiryRefresh = true;
+        void refreshOrder();
+      }
+    }, 1000);
+
+    const pollId = window.setInterval(() => {
+      void refreshOrder();
+    }, 15_000);
+
+    function handleVisibilityOrFocus() {
+      if (document.visibilityState === "visible") {
+        void refreshOrder();
+      }
+    }
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+
+    return () => {
+      window.clearInterval(tickId);
+      window.clearInterval(pollId);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
+  }, [order.expiresAt, order.status, refreshOrder]);
+
+  async function handleCopyPixCode() {
+    if (!order.pixCopyPaste) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(order.pixCopyPaste);
+      setCopiedPix(true);
+      window.setTimeout(() => setCopiedPix(false), 3000);
+    } catch {
+      // Fallback not needed if user copies manually from the selectable code box.
+    }
+  }
+
+  const badge = STATUS_BADGE[order.status];
+  const remainingMs = Math.max(0, new Date(order.expiresAt).getTime() - nowMs);
+  const formattedDeadline = formatDateTimePtBr(order.expiresAt);
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mb-6">
+        <Link
+          href={`/campanhas/${encodeURIComponent(order.campaignSlug)}`}
+          className="inline-flex items-center rounded-lg px-2 py-1 text-sm font-medium text-[#4B5D56] hover:bg-white hover:text-[#122620]"
+        >
+          Voltar à Campanha
+        </Link>
+      </div>
+
+      <section className="rounded-3xl border border-[#E2E8E2] bg-white p-6 shadow-xs sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8E2] pb-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5D56]">
+              Pedido {order.publicCode}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#122620] sm:text-3xl">
+              {order.campaignTitle}
+            </h1>
+            <p className="mt-1 text-sm text-[#4B5D56]">
+              Participante:{" "}
+              <strong className="font-semibold text-[#122620]">
+                {order.participantName}
+              </strong>
+            </p>
+          </div>
+
+          <span
+            className={`inline-flex items-center rounded-full border px-3.5 py-1 text-xs font-semibold ${badge.className}`}
+          >
+            {badge.label}
+          </span>
+        </div>
+
+        {/* Resumo dos Números e Valor */}
+        <div className="mt-6 grid gap-4 rounded-2xl border border-[#E2E8E2] bg-[#F8F9F6] p-4 sm:grid-cols-2">
+          <div>
+            <p className="text-xs font-medium text-[#4B5D56]">
+              Números do Pedido ({order.quantity})
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {order.numbers.map((item) => (
+                <span
+                  key={item.number}
+                  className="tabular-nums rounded-lg border border-[#166534]/25 bg-[#E8F5EC] px-2.5 py-1 text-xs font-semibold text-[#166534]"
+                >
+                  {item.label}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between sm:text-right">
+            <div>
+              <p className="text-xs font-medium text-[#4B5D56]">Valor total</p>
+              <p className="tabular-nums mt-1 text-2xl font-bold text-[#166534]">
+                {formatCurrencyBrl(order.totalCents)}
+              </p>
+            </div>
+            <p className="mt-2 text-xs text-[#4B5D56]">
+              Forma escolhida:{" "}
+              <strong className="text-[#122620]">
+                {order.paymentMethod === "PIX" ? "Pix" : "Dinheiro"}
+              </strong>
+            </p>
+          </div>
+        </div>
+
+        {/* Contagem e prazo de expiração enquanto Reserva estiver ativa */}
+        {order.status === "RESERVED" ? (
+          <div
+            role="status"
+            className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F59E0B]/60 bg-[#FEF3C7] px-4 py-3.5 text-sm text-[#92400E]"
+          >
+            <div>
+              <span className="font-semibold">Prazo limite da Reserva:</span>{" "}
+              <span className="tabular-nums font-medium">{formattedDeadline}</span>
+            </div>
+            <div className="tabular-nums rounded-xl bg-white/80 px-3 py-1 text-sm font-bold text-[#92400E]">
+              Expira em {formatCountdown(remainingMs)}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Instruções Pix Estático */}
+        {order.status === "RESERVED" && order.paymentMethod === "PIX" ? (
+          <div className="mt-6 space-y-5">
+            <div>
+              <h2 className="text-lg font-bold text-[#122620]">
+                Pague com Pix para garantir seus Números
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-[#4B5D56]">
+                Escaneie o QR Code no aplicativo do seu banco ou use o Pix Copia e
+                Cola. O valor exato de{" "}
+                <strong className="text-[#122620]">
+                  {formatCurrencyBrl(order.totalCents)}
+                </strong>{" "}
+                já está preenchido no código. Seus Números ficam reservados até{" "}
+                <strong className="text-[#122620]">{formattedDeadline}</strong>{" "}
+                aguardando a confirmação do pagamento.
+              </p>
+            </div>
+
+            {order.pixQrCodeDataUrl ? (
+              <div className="flex flex-col items-center rounded-2xl border border-[#E2E8E2] bg-white p-5">
+                <img
+                  src={order.pixQrCodeDataUrl}
+                  alt="QR Code Pix escaneável do Pedido"
+                  width={240}
+                  height={240}
+                  className="h-60 w-60 rounded-xl border border-[#E2E8E2] bg-white p-2"
+                />
+              </div>
+            ) : null}
+
+            {order.pixCopyPaste ? (
+              <div className="space-y-2.5">
+                <label
+                  htmlFor="pix-copy-paste-field"
+                  className="block text-sm font-semibold text-[#122620]"
+                >
+                  Pix Copia e Cola (BR Code oficial)
+                </label>
+                <textarea
+                  id="pix-copy-paste-field"
+                  readOnly
+                  rows={3}
+                  value={order.pixCopyPaste}
+                  onFocus={(event) => event.currentTarget.select()}
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8F9F6] p-3 font-mono text-xs leading-relaxed text-[#122620] focus:border-[#166534] focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPixCode()}
+                    className="min-h-11 rounded-xl bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+                  >
+                    Copiar código Pix
+                  </button>
+                  {copiedPix ? (
+                    <span
+                      role="status"
+                      className="text-sm font-semibold text-[#166534]"
+                    >
+                      Código Pix copiado!
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* Instruções Dinheiro */}
+        {order.status === "RESERVED" && order.paymentMethod === "CASH" ? (
+          <div className="mt-6 rounded-2xl border border-[#E2E8E2] bg-[#F8F9F6] p-5">
+            <h2 className="text-lg font-bold text-[#122620]">
+              Acerto presencial em Dinheiro com o Organizador
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#4B5D56]">
+              Seus Números estão reservados temporariamente até{" "}
+              <strong className="text-[#122620]">{formattedDeadline}</strong>.
+              Procure o <strong className="text-[#122620]">Organizador</strong> da
+              Campanha, informe o código{" "}
+              <strong className="font-mono text-[#122620]">
+                {order.publicCode}
+              </strong>{" "}
+              e realize o pagamento de{" "}
+              <strong className="text-[#122620]">
+                {formatCurrencyBrl(order.totalCents)}
+              </strong>{" "}
+              antes do vencimento para garantir seus Números.
+            </p>
+          </div>
+        ) : null}
+
+        {/* Reserva expirada */}
+        {order.status === "EXPIRED" ? (
+          <div className="mt-6 rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] p-5">
+            <h2 className="text-lg font-bold text-[#991B1B]">
+              Prazo de Reserva expirado
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#7F1D1D]">
+              O prazo limite ({formattedDeadline}) venceu sem confirmação de
+              pagamento. Os Números deste Pedido voltaram automaticamente para{" "}
+              <strong>Disponível</strong> na grade da Campanha.
+            </p>
+            <div className="mt-4">
+              <Link
+                href={`/campanhas/${encodeURIComponent(order.campaignSlug)}`}
+                className="inline-flex min-h-11 items-center rounded-xl bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+              >
+                Escolher Números novamente
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Pago ou Cancelado */}
+        {order.status === "PAID" ? (
+          <div className="mt-6 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] p-5">
+            <h2 className="text-lg font-bold text-[#166534]">
+              Pagamento confirmado!
+            </h2>
+            <p className="mt-1.5 text-sm text-[#166534]">
+              Seus Números estão garantidos nesta Campanha.
+              {order.paidAt
+                ? ` Confirmação registrada em ${formatDateTimePtBr(order.paidAt)}.`
+                : ""}
+            </p>
+          </div>
+        ) : null}
+
+        {order.status === "CANCELLED" ? (
+          <div className="mt-6 rounded-2xl border border-[#CBD5E1] bg-[#F1F5F9] p-5">
+            <h2 className="text-lg font-bold text-[#475569]">
+              Reserva cancelada
+            </h2>
+            <p className="mt-1.5 text-sm text-[#475569]">
+              Este Pedido foi cancelado e os Números retornaram para Disponível na
+              grade da Campanha.
+            </p>
+          </div>
+        ) : null}
+      </section>
+    </main>
+  );
+}

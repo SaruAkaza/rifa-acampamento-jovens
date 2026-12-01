@@ -1,15 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   formatCurrencyBrl,
   formatNumberLabel,
   type CampaignCounters,
   type CampaignStatus,
   type PublicCampaignNumber,
+  type PublicOrderDetail,
   type QuickPickResult,
 } from "@/core/client";
 import { CampaignProgress } from "./campaign-progress";
+import { OrderCheckoutDialog } from "./order-checkout-dialog";
 
 type StatusFilter = "ALL" | "AVAILABLE" | "RESERVED" | "PAID";
 
@@ -19,6 +22,8 @@ interface CampaignNumberWorkspaceProps {
   totalNumbers: number;
   unitPriceCents: number;
   maxNumbersPerOrder: number;
+  reservationExpirationMinutes: number;
+  initialAcceptsCash: boolean;
   initialCounters: CampaignCounters;
   initialNumbers: PublicCampaignNumber[];
 }
@@ -39,10 +44,14 @@ export function CampaignNumberWorkspace({
   totalNumbers,
   unitPriceCents,
   maxNumbersPerOrder,
+  reservationExpirationMinutes,
+  initialAcceptsCash,
   initialCounters,
   initialNumbers,
 }: CampaignNumberWorkspaceProps) {
+  const router = useRouter();
   const [campaignStatus, setCampaignStatus] = useState<CampaignStatus>(initialStatus);
+  const [acceptsCash, setAcceptsCash] = useState<boolean>(initialAcceptsCash);
   const [counters, setCounters] = useState<CampaignCounters>(initialCounters);
   const [numbers, setNumbers] = useState<PublicCampaignNumber[]>(initialNumbers);
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
@@ -50,6 +59,7 @@ export function CampaignNumberWorkspace({
   const [filter, setFilter] = useState<StatusFilter>("ALL");
   const [customQuantity, setCustomQuantity] = useState("5");
   const [isPicking, setIsPicking] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [feedbackKind, setFeedbackKind] = useState<"info" | "error">("info");
   const [occupiedInfo, setOccupiedInfo] = useState<OccupiedInspector | null>(null);
@@ -77,10 +87,14 @@ export function CampaignNumberWorkspace({
       }
       const data = (await response.json()) as {
         status: CampaignStatus;
+        acceptsCash?: boolean;
         counters: CampaignCounters;
         numbers: PublicCampaignNumber[];
       };
       setCampaignStatus(data.status);
+      if (typeof data.acceptsCash === "boolean") {
+        setAcceptsCash(data.acceptsCash);
+      }
       setCounters(data.counters);
       setNumbers(data.numbers);
 
@@ -237,6 +251,33 @@ export function CampaignNumberWorkspace({
     setSelectedNumbers([]);
     setOccupiedInfo(null);
     setFeedbackMessage(null);
+  }
+
+  function handleCheckoutSuccess(order: PublicOrderDetail) {
+    setIsCheckoutOpen(false);
+    setSelectedNumbers([]);
+    try {
+      window.sessionStorage.removeItem(getStorageKey(campaignSlug));
+    } catch {
+      // Ignore storage errors in restricted browsers.
+    }
+    router.push(`/pedidos/${encodeURIComponent(order.publicCode)}`);
+  }
+
+  function handleCheckoutConflict(unavailable: number[], message: string) {
+    const unavailableSet = new Set(unavailable);
+    const remaining = selectedNumbers.filter((value) => !unavailableSet.has(value));
+    const labels = unavailable
+      .map((value) => formatNumberLabel(value, totalNumbers))
+      .join(", ");
+    setSelectedNumbers(remaining);
+    void refreshLiveState();
+
+    const conflictNotice = `Os Números ${labels} acabaram de ficar indisponíveis e foram removidos da sua seleção (${message}).`;
+    showError(conflictNotice);
+    if (remaining.length === 0) {
+      setIsCheckoutOpen(false);
+    }
   }
 
   async function handleQuickPick(quantity: number) {
@@ -638,18 +679,42 @@ export function CampaignNumberWorkspace({
 
             <div className="flex shrink-0 items-center gap-2.5">
               {selectedItems.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={handleClearSelection}
-                  className="min-h-10 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6]"
-                >
-                  Limpar seleção
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleClearSelection}
+                    className="min-h-10 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6]"
+                  >
+                    Limpar seleção
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFeedbackMessage(null);
+                      setIsCheckoutOpen(true);
+                    }}
+                    className="min-h-10 rounded-xl bg-[#166534] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+                  >
+                    Finalizar Pedido
+                  </button>
+                </>
               ) : null}
             </div>
           </div>
         </aside>
       ) : null}
+
+      <OrderCheckoutDialog
+        isOpen={isCheckoutOpen}
+        campaignSlug={campaignSlug}
+        selectedItems={selectedItems}
+        totalCents={totalCents}
+        reservationExpirationMinutes={reservationExpirationMinutes}
+        acceptsCash={acceptsCash}
+        onClose={() => setIsCheckoutOpen(false)}
+        onSuccess={handleCheckoutSuccess}
+        onUnavailableConflict={handleCheckoutConflict}
+      />
     </div>
   );
 }
