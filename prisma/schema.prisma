@@ -8,12 +8,13 @@ datasource db {
 }
 
 model Organizer {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id              String   @id @default(cuid())
+  name            String
+  email           String   @unique
+  passwordHash    String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  confirmedOrders Order[]
 }
 
 model Campaign {
@@ -56,27 +57,35 @@ model CampaignImage {
 }
 
 model Order {
-  id                   String             @id @default(cuid())
-  publicCode           String             @unique
-  campaignId           String
-  participantName      String
-  participantWhatsapp  String
-  participantEmail     String?
-  paymentMethod        String
-  totalCents           Int
-  status               String             @default("RESERVED")
-  requestedNumbersJson String             @default("[]")
-  pixCopyPaste         String?
-  pixQrCodeDataUrl     String?
-  expiresAt            DateTime
-  paidAt               DateTime?
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
-  campaign             Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  allocations          NumberAllocation[]
+  id                     String             @id @default(cuid())
+  publicCode             String             @unique
+  campaignId             String
+  participantName        String
+  participantWhatsapp    String
+  participantEmail       String?
+  paymentMethod          String
+  totalCents             Int
+  status                 String             @default("RESERVED")
+  requestedNumbersJson   String             @default("[]")
+  pixCopyPaste           String?
+  pixQrCodeDataUrl       String?
+  gatewayPaymentId       String?
+  expiresAt              DateTime
+  paidAt                 DateTime?
+  confirmedByOrganizerId String?
+  whatsappStatus         String             @default("PENDING")
+  whatsappSentAt         DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  campaign               Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  confirmedByOrganizer   Organizer?         @relation(fields: [confirmedByOrganizerId], references: [id], onDelete: SetNull)
+  allocations            NumberAllocation[]
 
   @@index([campaignId, status])
   @@index([campaignId, status, expiresAt])
+  @@index([campaignId, status, whatsappStatus])
+  @@index([campaignId, gatewayPaymentId])
+  @@index([participantWhatsapp])
 }
 
 model NumberAllocation {

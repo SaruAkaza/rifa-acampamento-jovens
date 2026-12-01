@@ -28,3 +28,17 @@ export function slugifyText(raw: string, maxLength = 80): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, maxLength);
 }
+
+/**
+ * Formata um WhatsApp brasileiro normalizado (10 ou 11 dígitos) para exibição legível.
+ */
+export function formatWhatsappDisplay(digits: string): string {
+  const clean = digits.replace(/\D/g, "");
+  if (clean.length === 11) {
+    return `(${clean.slice(0, 2)}) ${clean.slice(2, 7)}-${clean.slice(7)}`;
+  }
+  if (clean.length === 10) {
+    return `(${clean.slice(0, 2)}) ${clean.slice(2, 6)}-${clean.slice(6)}`;
+  }
+  return digits;
+}

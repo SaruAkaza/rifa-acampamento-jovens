@@ -6,6 +6,7 @@ export type PixMode = "STATIC" | "AUTOMATIC";
 export type AutomaticPixProvider = "MERCADO_PAGO";
 export type PaymentMethod = "PIX" | "CASH";
 export type OrderStatus = "RESERVED" | "PAID" | "EXPIRED" | "CANCELLED";
+export type WhatsappDeliveryStatus = "PENDING" | "SENT";
 
 export interface PublicCampaignImage {
   id: string;
@@ -118,6 +119,24 @@ export interface PublicOrderDetail {
   paidAt: string | null;
   pixCopyPaste: string | null;
   pixQrCodeDataUrl: string | null;
+  receipt: OrderReceipt | null;
+}
+
+export interface OrderReceipt {
+  publicCode: string;
+  participantName: string;
+  campaignTitle: string;
+  numbers: string[];
+  totalCents: number;
+  paidAt: string;
+  shareText: string;
+}
+
+export type CoreEnvironment = "production" | "development" | "test";
+
+export interface ListOrdersByWhatsappInput {
+  whatsapp: string;
+  campaignSlug?: string | null;
 }
 
 export interface ExpireReservationsResult {
@@ -240,7 +259,17 @@ export type CoreErrorCode =
   | "CAMPAIGN_SLUG_EXISTS"
   | "INVALID_CAMPAIGN_IMAGE"
   | "INVALID_PIX_CONFIG"
-  | "INVALID_TOTAL_NUMBERS_REDUCTION";
+  | "INVALID_TOTAL_NUMBERS_REDUCTION"
+  | "ORDER_NOT_FOUND"
+  | "ORDER_NOT_PAYABLE"
+  | "SIMULATOR_DISABLED"
+  | "PIX_GATEWAY_ERROR"
+  | "INVALID_WEBHOOK"
+  | "PAYMENT_AMOUNT_MISMATCH"
+  | "PAYMENT_CONFLICT"
+  | "ORDER_NOT_CANCELLABLE"
+  | "ORDER_NOT_PAID"
+  | "INVALID_WHATSAPP_STATUS";
 
 export interface CoreError {
   code: CoreErrorCode;
@@ -263,6 +292,143 @@ export interface CoreDependencies {
   prisma: PrismaClient;
   random?: () => number;
   clock?: () => Date;
+  /** Ambiente de execução; o Simulador Local fica bloqueado em `production`. */
+  environment?: CoreEnvironment;
+  /** Adaptador de Notificação por E-mail (Preview Local ou provedor de produção). */
+  mailer?: EmailNotifier;
+  /** Adaptador de Gateway Pix usado pelas Campanhas em `Pix Automático`. */
+  pixGateway?: PixGateway;
+  logger?: CoreLogger;
+}
+
+export interface AutomaticPixCredentials {
+  provider: AutomaticPixProvider;
+  accessToken: string;
+  webhookSecret: string | null;
+}
+
+export interface CreatePixChargeInput {
+  credentials: AutomaticPixCredentials;
+  campaignSlug: string;
+  publicCode: string;
+  description: string;
+  amountCents: number;
+  payerName: string;
+  payerEmail: string | null;
+  expiresAt: Date;
+}
+
+export interface PixCharge {
+  gatewayPaymentId: string;
+  copyPaste: string;
+}
+
+/** Notificação HTTP recebida do gateway, repassada sem interpretação pela camada web. */
+export interface PixWebhookRequest {
+  headers: Record<string, string | undefined>;
+  query: Record<string, string | undefined>;
+  body: unknown;
+}
+
+export type PixGatewayPaymentStatus = "APPROVED" | "PENDING" | "REJECTED";
+
+export type PixNotificationResolution =
+  | { kind: "INVALID" }
+  | { kind: "IGNORED" }
+  | {
+      kind: "PAYMENT";
+      gatewayPaymentId: string;
+      status: PixGatewayPaymentStatus;
+      amountCents: number;
+      externalReference: string | null;
+    };
+
+export interface PixGateway {
+  createCharge(input: CreatePixChargeInput): Promise<PixCharge>;
+  /** Valida a autenticidade da notificação e consulta o status real do pagamento no gateway. */
+  resolveNotification(input: {
+    credentials: AutomaticPixCredentials;
+    request: PixWebhookRequest;
+  }): Promise<PixNotificationResolution>;
+}
+
+export interface HandlePixWebhookInput {
+  campaignSlug: string;
+  request: PixWebhookRequest;
+}
+
+export interface PixWebhookResult {
+  outcome: "CONFIRMED" | "ALREADY_PAID" | "IGNORED";
+  publicCode: string | null;
+}
+
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+export interface EmailNotifier {
+  send(message: EmailMessage): Promise<void>;
+}
+
+export interface CoreLogger {
+  info(...args: unknown[]): void;
+  warn(...args: unknown[]): void;
+  error(...args: unknown[]): void;
+}
+
+export interface OrganizerCampaignOrdersIndicators {
+  confirmedRevenueCents: number;
+  pendingReservedCents: number;
+  counters: CampaignCounters;
+  pendingWhatsappCount: number;
+  totalOrdersCount: number;
+}
+
+export interface OrganizerOrderItem {
+  id: string;
+  publicCode: string;
+  campaignId: string;
+  campaignSlug: string;
+  campaignTitle: string;
+  participantName: string;
+  participantWhatsapp: string;
+  participantEmail: string | null;
+  paymentMethod: PaymentMethod;
+  totalCents: number;
+  quantity: number;
+  status: OrderStatus;
+  numbers: SelectedNumberItem[];
+  createdAt: string;
+  expiresAt: string;
+  paidAt: string | null;
+  confirmedByOrganizer: { id: string; name: string } | null;
+  whatsappStatus: WhatsappDeliveryStatus;
+  whatsappSentAt: string | null;
+  whatsappConfirmationUrl: string | null;
+  whatsappConfirmationMessage: string | null;
+}
+
+export interface OrganizerCampaignOrdersFilter {
+  search?: string;
+  status?: OrderStatus;
+  paymentMethod?: PaymentMethod;
+  whatsappStatus?: WhatsappDeliveryStatus;
+  receiptBaseUrl?: string;
+}
+
+export interface OrganizerCampaignOrdersPanel {
+  campaign: OrganizerCampaignSummary;
+  indicators: OrganizerCampaignOrdersIndicators;
+  orders: OrganizerOrderItem[];
+}
+
+export interface WhatsappConfirmationResult {
+  order: OrganizerOrderItem;
+  whatsappUrl: string;
+  whatsappMessage: string;
 }
 
 export interface Core {
@@ -273,6 +439,12 @@ export interface Core {
   quickPickNumbers(input: QuickPickInput): Promise<CoreResult<QuickPickResult>>;
   createOrder(input: CreateOrderInput): Promise<CoreResult<PublicOrderDetail>>;
   getPublicOrderByCode(publicCode: string): Promise<PublicOrderDetail | null>;
+  listOrdersByWhatsapp(
+    input: ListOrdersByWhatsappInput,
+  ): Promise<CoreResult<PublicOrderDetail[]>>;
+  isPaymentSimulatorEnabled(): boolean;
+  simulatePaymentApproval(publicCode: string): Promise<CoreResult<PublicOrderDetail>>;
+  handlePixWebhook(input: HandlePixWebhookInput): Promise<CoreResult<PixWebhookResult>>;
   expireOverdueReservations(): Promise<ExpireReservationsResult>;
   authenticateOrganizer(input: AuthenticateOrganizerInput): Promise<CoreResult<OrganizerAccount>>;
   getOrganizerById(organizerId: string): Promise<OrganizerAccount | null>;
@@ -297,4 +469,29 @@ export interface Core {
     campaignId: string,
     input: CampaignMutationInput,
   ): Promise<CoreResult<OrganizerCampaignDetail>>;
+  getOrganizerCampaignOrdersPanel(
+    actorOrganizerId: string,
+    campaignId: string,
+    filter?: OrganizerCampaignOrdersFilter,
+  ): Promise<CoreResult<OrganizerCampaignOrdersPanel>>;
+  confirmOrderPaymentManually(
+    actorOrganizerId: string,
+    orderId: string,
+    options?: { receiptBaseUrl?: string },
+  ): Promise<CoreResult<OrganizerOrderItem>>;
+  cancelOrderReservation(
+    actorOrganizerId: string,
+    orderId: string,
+  ): Promise<CoreResult<OrganizerOrderItem>>;
+  sendOrderWhatsappConfirmation(
+    actorOrganizerId: string,
+    orderId: string,
+    options?: { receiptBaseUrl?: string },
+  ): Promise<CoreResult<WhatsappConfirmationResult>>;
+  setOrderWhatsappStatus(
+    actorOrganizerId: string,
+    orderId: string,
+    status: WhatsappDeliveryStatus,
+    options?: { receiptBaseUrl?: string },
+  ): Promise<CoreResult<OrganizerOrderItem>>;
 }

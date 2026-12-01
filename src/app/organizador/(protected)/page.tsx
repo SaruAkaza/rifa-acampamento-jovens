@@ -128,8 +128,14 @@ export default async function OrganizerDashboardPage() {
 
                   <div className="mt-6 flex flex-wrap gap-3">
                     <Link
-                      href={`/organizador/campanhas/${campaign.id}/editar`}
+                      href={`/organizador/campanhas/${campaign.id}/pedidos`}
                       className="inline-flex flex-1 items-center justify-center rounded-xl bg-[#166534] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+                    >
+                      Gerenciar Pedidos
+                    </Link>
+                    <Link
+                      href={`/organizador/campanhas/${campaign.id}/editar`}
+                      className="inline-flex items-center justify-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2.5 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6]"
                     >
                       Editar Campanha
                     </Link>

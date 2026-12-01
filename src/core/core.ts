@@ -7,9 +7,12 @@ import { formatNumberLabel } from "./format";
 import { hashPassword, verifyPassword } from "./password";
 import { buildStaticPixBrCode } from "./pix-brcode";
 import { generatePixQrCodeDataUrl } from "./qrcode";
+import { buildOrderReceipt, buildReceiptEmail } from "./receipt";
 import { seedInitialData as runSeedInitialData } from "./seed";
+import { buildWhatsappConfirmation } from "./whatsapp";
 import type {
   AuthenticateOrganizerInput,
+  AutomaticPixCredentials,
   AutomaticPixProvider,
   CampaignCounters,
   CampaignMutationInput,
@@ -21,13 +24,20 @@ import type {
   CreateOrderInput,
   CreateOrganizerInput,
   ExpireReservationsResult,
+  HandlePixWebhookInput,
+  ListOrdersByWhatsappInput,
   NumberStatus,
   OrderStatus,
   OrganizerAccount,
   OrganizerCampaignDetail,
+  OrganizerCampaignOrdersFilter,
+  OrganizerCampaignOrdersIndicators,
+  OrganizerCampaignOrdersPanel,
   OrganizerCampaignSummary,
+  OrganizerOrderItem,
   PaymentMethod,
   PixMode,
+  PixWebhookResult,
   PreviewSelectionInput,
   PublicCampaignDetail,
   PublicCampaignNumber,
@@ -37,9 +47,12 @@ import type {
   QuickPickResult,
   SelectedNumberItem,
   SelectionSummary,
+  WhatsappConfirmationResult,
+  WhatsappDeliveryStatus,
 } from "./types";
 import {
   type ValidatedCampaignData,
+  normalizeBrazilianWhatsapp,
   validateCampaignInput,
   validateCreateOrganizerInput,
   validateOrderParticipantInput,
@@ -91,6 +104,27 @@ const ORGANIZER_CAMPAIGN_INCLUDE = {
   },
 } satisfies Prisma.CampaignInclude;
 
+const ORGANIZER_ORDER_INCLUDE = {
+  campaign: {
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      totalNumbers: true,
+    },
+  },
+  confirmedByOrganizer: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+  allocations: {
+    select: { number: true },
+    orderBy: { number: "asc" },
+  },
+} satisfies Prisma.OrderInclude;
+
 class RetryOrderTransactionError extends Error {}
 
 function fail<T>(error: CoreError): CoreResult<T> {
@@ -124,6 +158,151 @@ function toOrderStatus(rawStatus: string): OrderStatus {
     return rawStatus;
   }
   return "RESERVED";
+}
+
+function toWhatsappStatus(rawStatus: string): WhatsappDeliveryStatus {
+  return rawStatus === "SENT" ? "SENT" : "PENDING";
+}
+
+function normalizeSearchText(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function matchesOrganizerOrderFilter(
+  order: OrganizerOrderItem,
+  filter?: OrganizerCampaignOrdersFilter,
+): boolean {
+  if (!filter) {
+    return true;
+  }
+  if (filter.status && order.status !== filter.status) {
+    return false;
+  }
+  if (filter.paymentMethod && order.paymentMethod !== filter.paymentMethod) {
+    return false;
+  }
+  if (
+    filter.whatsappStatus &&
+    (order.status !== "PAID" || order.whatsappStatus !== filter.whatsappStatus)
+  ) {
+    return false;
+  }
+
+  const rawSearch = filter.search?.trim() ?? "";
+  if (!rawSearch) {
+    return true;
+  }
+
+  const normalizedQuery = normalizeSearchText(rawSearch);
+  if (normalizeSearchText(order.participantName).includes(normalizedQuery)) {
+    return true;
+  }
+
+  const isDigitsOnly = /^\d+$/.test(rawSearch);
+  if (!isDigitsOnly && order.publicCode.toLowerCase().includes(normalizedQuery)) {
+    return true;
+  }
+
+  if (isDigitsOnly) {
+    const targetNumber = Number.parseInt(rawSearch, 10);
+    if (order.numbers.some((item) => item.number === targetNumber)) {
+      return true;
+    }
+  }
+
+  const queryDigits = rawSearch.replace(/\D/g, "");
+  if (queryDigits.length >= 4) {
+    const normalizedPhoneDigits =
+      (queryDigits.length === 12 || queryDigits.length === 13) && queryDigits.startsWith("55")
+        ? queryDigits.slice(2)
+        : queryDigits;
+    if (
+      order.participantWhatsapp.includes(queryDigits) ||
+      order.participantWhatsapp.includes(normalizedPhoneDigits)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function formatOrganizerOrder(
+  order: {
+    id: string;
+    publicCode: string;
+    campaignId: string;
+    participantName: string;
+    participantWhatsapp: string;
+    participantEmail: string | null;
+    paymentMethod: string;
+    totalCents: number;
+    status: string;
+    requestedNumbersJson: string;
+    expiresAt: Date;
+    paidAt: Date | null;
+    whatsappStatus: string;
+    whatsappSentAt: Date | null;
+    createdAt: Date;
+    campaign: {
+      id: string;
+      slug: string;
+      title: string;
+      totalNumbers: number;
+    };
+    confirmedByOrganizer: {
+      id: string;
+      name: string;
+    } | null;
+    allocations: Array<{ number: number }>;
+  },
+  receiptBaseUrl?: string,
+): OrganizerOrderItem {
+  const status = toOrderStatus(order.status);
+  const numbers = parseRequestedNumbers(order.requestedNumbersJson, order.allocations);
+  const numberItems = buildSelectionItems(numbers, order.campaign.totalNumbers);
+  const whatsappPayload =
+    status === "PAID"
+      ? buildWhatsappConfirmation({
+          participantName: order.participantName,
+          participantWhatsapp: order.participantWhatsapp,
+          campaignTitle: order.campaign.title,
+          publicCode: order.publicCode,
+          numberLabels: numberItems.map((item) => item.label),
+          totalCents: order.totalCents,
+          receiptBaseUrl,
+        })
+      : null;
+
+  return {
+    id: order.id,
+    publicCode: order.publicCode,
+    campaignId: order.campaignId,
+    campaignSlug: order.campaign.slug,
+    campaignTitle: order.campaign.title,
+    participantName: order.participantName,
+    participantWhatsapp: order.participantWhatsapp,
+    participantEmail: order.participantEmail,
+    paymentMethod: toPaymentMethod(order.paymentMethod),
+    totalCents: order.totalCents,
+    quantity: numbers.length,
+    status,
+    numbers: numberItems,
+    createdAt: order.createdAt.toISOString(),
+    expiresAt: order.expiresAt.toISOString(),
+    paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+    confirmedByOrganizer: order.confirmedByOrganizer
+      ? { id: order.confirmedByOrganizer.id, name: order.confirmedByOrganizer.name }
+      : null,
+    whatsappStatus: toWhatsappStatus(order.whatsappStatus),
+    whatsappSentAt: order.whatsappSentAt ? order.whatsappSentAt.toISOString() : null,
+    whatsappConfirmationUrl: whatsappPayload?.url ?? null,
+    whatsappConfirmationMessage: whatsappPayload?.message ?? null,
+  };
 }
 
 function formatOrganizerAccount(organizer: {
@@ -449,6 +628,18 @@ function formatPublicOrder(order: {
   const paymentMethod = toPaymentMethod(order.paymentMethod);
   const numbers = parseRequestedNumbers(order.requestedNumbersJson, order.allocations);
   const showPixInstructions = status === "RESERVED" && paymentMethod === "PIX";
+  const numberItems = buildSelectionItems(numbers, order.campaign.totalNumbers);
+  const receipt =
+    status === "PAID" && order.paidAt
+      ? buildOrderReceipt({
+          publicCode: order.publicCode,
+          participantName: order.participantName,
+          campaignTitle: order.campaign.title,
+          numberLabels: numberItems.map((item) => item.label),
+          totalCents: order.totalCents,
+          paidAt: order.paidAt,
+        })
+      : null;
 
   return {
     publicCode: order.publicCode,
@@ -462,12 +653,13 @@ function formatPublicOrder(order: {
     unitPriceCents: order.campaign.unitPriceCents,
     quantity: numbers.length,
     totalCents: order.totalCents,
-    numbers: buildSelectionItems(numbers, order.campaign.totalNumbers),
+    numbers: numberItems,
     createdAt: order.createdAt.toISOString(),
     expiresAt: order.expiresAt.toISOString(),
     paidAt: order.paidAt ? order.paidAt.toISOString() : null,
     pixCopyPaste: showPixInstructions ? order.pixCopyPaste : null,
     pixQrCodeDataUrl: showPixInstructions ? order.pixQrCodeDataUrl : null,
+    receipt,
   };
 }
 
@@ -513,6 +705,251 @@ export function createCore(deps: CoreDependencies): Core {
   const { prisma } = deps;
   const random = deps.random ?? Math.random;
   const clock = deps.clock ?? (() => new Date());
+  const environment = deps.environment ?? "development";
+  const mailer = deps.mailer ?? null;
+  const pixGateway = deps.pixGateway ?? null;
+  const logger = deps.logger ?? console;
+
+  type PaymentConfirmation = {
+    orderId: string;
+    order: PublicOrderDetail;
+    newlyPaid: boolean;
+    participantEmail: string | null;
+  };
+
+  /**
+   * Confirma o pagamento de um Pedido de forma atômica e idempotente.
+   * `newlyPaid` só é verdadeiro na transição efetiva para Pago.
+   */
+  async function confirmOrderPaymentInDb(
+    locator: { publicCode: string } | { id: string },
+    options?: { confirmedByOrganizerId?: string },
+  ): Promise<CoreResult<PaymentConfirmation>> {
+    const whereClause =
+      "publicCode" in locator
+        ? (() => {
+            const code = typeof locator.publicCode === "string" ? locator.publicCode.trim().toUpperCase() : "";
+            return code ? { publicCode: code } : null;
+          })()
+        : (() => {
+            const id = typeof locator.id === "string" ? locator.id.trim() : "";
+            return id ? { id } : null;
+          })();
+    const confirmedByOrganizerId = options?.confirmedByOrganizerId ?? null;
+
+    for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
+      const now = clock();
+      try {
+        return await prisma.$transaction(async (tx) => {
+          await reconcileExpiredOrdersInTx(tx, now);
+
+          const existing = whereClause
+            ? await tx.order.findUnique({
+                where: whereClause,
+                select: {
+                  id: true,
+                  status: true,
+                  campaignId: true,
+                  requestedNumbersJson: true,
+                  campaign: { select: { totalNumbers: true } },
+                },
+              })
+            : null;
+          if (!existing) {
+            return fail<PaymentConfirmation>({
+              code: "ORDER_NOT_FOUND",
+              message: "Pedido não encontrado.",
+            });
+          }
+
+          if (existing.status === "PAID") {
+            const order = await tx.order.findUniqueOrThrow({
+              where: { id: existing.id },
+              include: PUBLIC_ORDER_INCLUDE,
+            });
+            return {
+              ok: true as const,
+              data: {
+                orderId: existing.id,
+                order: formatPublicOrder(order),
+                newlyPaid: false,
+                participantEmail: order.participantEmail,
+              },
+            };
+          }
+
+          if (existing.status === "EXPIRED") {
+            // Pagamento chegou após a expiração: reativa se todos os Números seguem livres.
+            const numbers = parseRequestedNumbers(existing.requestedNumbersJson, []);
+            const unavailable = await findUnavailableNumbers(tx, existing.campaignId, numbers);
+            if (unavailable.length > 0) {
+              const labels = unavailable
+                .map((number) => formatNumberLabel(number, existing.campaign.totalNumbers))
+                .join(", ");
+              return fail<PaymentConfirmation>({
+                code: "PAYMENT_CONFLICT",
+                message: `Pagamento recebido após a expiração, mas os Números ${labels} já pertencem a outro Pedido. Estorne ou realoque manualmente.`,
+                unavailableNumbers: unavailable,
+              });
+            }
+
+            const reactivated = await tx.order.update({
+              where: { id: existing.id },
+              data: {
+                status: "PAID",
+                paidAt: now,
+                updatedAt: now,
+                ...(confirmedByOrganizerId ? { confirmedByOrganizerId } : {}),
+                allocations: {
+                  create: numbers.map((number) => ({
+                    campaignId: existing.campaignId,
+                    number,
+                    createdAt: now,
+                  })),
+                },
+              },
+              include: PUBLIC_ORDER_INCLUDE,
+            });
+            return {
+              ok: true as const,
+              data: {
+                orderId: existing.id,
+                order: formatPublicOrder(reactivated),
+                newlyPaid: true,
+                participantEmail: reactivated.participantEmail,
+              },
+            };
+          }
+
+          if (existing.status !== "RESERVED") {
+            return fail<PaymentConfirmation>({
+              code: "ORDER_NOT_PAYABLE",
+              message: "Este Pedido não está mais aguardando pagamento.",
+            });
+          }
+
+          const updated = await tx.order.update({
+            where: { id: existing.id },
+            data: {
+              status: "PAID",
+              paidAt: now,
+              updatedAt: now,
+              ...(confirmedByOrganizerId ? { confirmedByOrganizerId } : {}),
+            },
+            include: PUBLIC_ORDER_INCLUDE,
+          });
+
+          return {
+            ok: true as const,
+            data: {
+              orderId: existing.id,
+              order: formatPublicOrder(updated),
+              newlyPaid: true,
+              participantEmail: updated.participantEmail,
+            },
+          };
+        });
+      } catch (error) {
+        if (isRetryableConcurrencyError(error) && attempt < MAX_TRANSACTION_ATTEMPTS - 1) {
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    throw new Error("Não foi possível confirmar o pagamento do Pedido.");
+  }
+
+  /**
+   * Envia o Comprovante por e-mail sem jamais propagar falhas: o pagamento já
+   * está confirmado e não pode ser revertido por problema no provedor.
+   */
+  async function notifyReceiptByEmail(
+    order: PublicOrderDetail,
+    participantEmail: string | null,
+  ): Promise<void> {
+    if (!mailer || !participantEmail || !order.receipt) {
+      return;
+    }
+    try {
+      await mailer.send(buildReceiptEmail(order.receipt, participantEmail));
+    } catch (error) {
+      logger.error(
+        `[e-mail] Falha ao enviar Comprovante do Pedido ${order.publicCode}:`,
+        error,
+      );
+    }
+  }
+
+  async function confirmOrderPayment(
+    publicCode: string,
+  ): Promise<CoreResult<{ order: PublicOrderDetail; newlyPaid: boolean }>> {
+    const result = await confirmOrderPaymentInDb({ publicCode });
+    if (!result.ok) {
+      return result;
+    }
+    if (result.data.newlyPaid) {
+      await notifyReceiptByEmail(result.data.order, result.data.participantEmail);
+    }
+    return { ok: true, data: { order: result.data.order, newlyPaid: result.data.newlyPaid } };
+  }
+
+  async function updatePaidOrderWhatsappStatus(
+    actorOrganizerId: string,
+    orderId: string,
+    status: WhatsappDeliveryStatus,
+    receiptBaseUrl?: string,
+  ): Promise<CoreResult<OrganizerOrderItem>> {
+    const actorResult = await requireActorOrganizer(actorOrganizerId);
+    if (!actorResult.ok) {
+      return actorResult;
+    }
+
+    if (status !== "PENDING" && status !== "SENT") {
+      return fail({
+        code: "INVALID_WHATSAPP_STATUS",
+        message: "Status de envio no WhatsApp inválido.",
+      });
+    }
+
+    const normalizedId = typeof orderId === "string" ? orderId.trim() : "";
+    const existing = normalizedId
+      ? await prisma.order.findUnique({
+          where: { id: normalizedId },
+          select: { id: true, status: true },
+        })
+      : null;
+
+    if (!existing) {
+      return fail({
+        code: "ORDER_NOT_FOUND",
+        message: "Pedido não encontrado.",
+      });
+    }
+
+    if (existing.status !== "PAID") {
+      return fail({
+        code: "ORDER_NOT_PAID",
+        message: "A confirmação no WhatsApp só está disponível para Pedidos Pagos.",
+      });
+    }
+
+    const now = clock();
+    const updated = await prisma.order.update({
+      where: { id: existing.id },
+      data: {
+        whatsappStatus: status,
+        whatsappSentAt: status === "SENT" ? now : null,
+        updatedAt: now,
+      },
+      include: ORGANIZER_ORDER_INCLUDE,
+    });
+
+    return {
+      ok: true,
+      data: formatOrganizerOrder(updated, receiptBaseUrl),
+    };
+  }
 
   async function findOrganizerAccountById(
     organizerId: string,
@@ -592,6 +1029,9 @@ export function createCore(deps: CoreDependencies): Core {
         pixKey: true,
         pixReceiverName: true,
         pixReceiverCity: true,
+        automaticPixProvider: true,
+        automaticPixAccessToken: true,
+        automaticPixWebhookSecret: true,
       },
     });
 
@@ -610,6 +1050,91 @@ export function createCore(deps: CoreDependencies): Core {
     }
 
     return { ok: true as const, data: campaign };
+  }
+
+  function automaticPixCredentialsOf(campaign: {
+    automaticPixProvider: string | null;
+    automaticPixAccessToken: string | null;
+    automaticPixWebhookSecret: string | null;
+  }): AutomaticPixCredentials | null {
+    const provider = toAutomaticPixProvider(campaign.automaticPixProvider);
+    const accessToken = campaign.automaticPixAccessToken?.trim() ?? "";
+    if (!provider || !accessToken) {
+      return null;
+    }
+    return {
+      provider,
+      accessToken,
+      webhookSecret: campaign.automaticPixWebhookSecret?.trim() || null,
+    };
+  }
+
+  /**
+   * Gera a cobrança dinâmica no gateway para uma Reserva já criada. Se o gateway
+   * falhar, a Reserva é cancelada para não travar Números sem forma de pagamento.
+   */
+  async function attachAutomaticPixCharge(input: {
+    publicCode: string;
+    credentials: AutomaticPixCredentials;
+    campaignSlug: string;
+    campaignTitle: string;
+    totalCents: number;
+    participantName: string;
+    participantEmail: string | null;
+    expiresAt: Date;
+  }): Promise<CoreResult<PublicOrderDetail>> {
+    try {
+      if (!pixGateway) {
+        throw new Error("Gateway Pix não configurado.");
+      }
+      const charge = await pixGateway.createCharge({
+        credentials: input.credentials,
+        campaignSlug: input.campaignSlug,
+        publicCode: input.publicCode,
+        description: `${input.campaignTitle} — Pedido ${input.publicCode}`,
+        amountCents: input.totalCents,
+        payerName: input.participantName,
+        payerEmail: input.participantEmail,
+        expiresAt: input.expiresAt,
+      });
+      const pixQrCodeDataUrl = await generatePixQrCodeDataUrl(charge.copyPaste);
+
+      const updated = await prisma.order.update({
+        where: { publicCode: input.publicCode },
+        data: {
+          gatewayPaymentId: charge.gatewayPaymentId,
+          pixCopyPaste: charge.copyPaste,
+          pixQrCodeDataUrl,
+        },
+        include: PUBLIC_ORDER_INCLUDE,
+      });
+      return { ok: true, data: formatPublicOrder(updated) };
+    } catch (error) {
+      logger.error(
+        `[pix] Falha ao gerar cobrança dinâmica do Pedido ${input.publicCode}:`,
+        error,
+      );
+      await cancelReservationAfterGatewayFailure(input.publicCode);
+      return fail({
+        code: "PIX_GATEWAY_ERROR",
+        message:
+          "Não foi possível gerar a cobrança Pix agora. Seus Números foram liberados; tente novamente em instantes.",
+      });
+    }
+  }
+
+  /** Cancela uma Reserva recém-criada cuja cobrança dinâmica falhou, liberando os Números. */
+  async function cancelReservationAfterGatewayFailure(publicCode: string): Promise<void> {
+    const now = clock();
+    await prisma.$transaction([
+      prisma.order.updateMany({
+        where: { publicCode, status: "RESERVED" },
+        data: { status: "CANCELLED", updatedAt: now },
+      }),
+      prisma.numberAllocation.deleteMany({
+        where: { order: { publicCode, status: "CANCELLED" } },
+      }),
+    ]);
   }
 
   return {
@@ -959,10 +1484,21 @@ export function createCore(deps: CoreDependencies): Core {
       const pixKey = campaign.pixKey?.trim() ?? "";
       const pixReceiverName = campaign.pixReceiverName?.trim() ?? "";
       const pixReceiverCity = campaign.pixReceiverCity?.trim() ?? "";
+      const automaticCredentials =
+        pixMode === "AUTOMATIC" ? automaticPixCredentialsOf(campaign) : null;
+      const useAutomaticPix = participant.paymentMethod === "PIX" && pixMode === "AUTOMATIC";
+
+      if (useAutomaticPix && (!automaticCredentials || !pixGateway)) {
+        return fail({
+          code: "PIX_NOT_CONFIGURED",
+          message: "O pagamento via Pix Automático ainda não está configurado nesta Campanha.",
+        });
+      }
 
       if (
         participant.paymentMethod === "PIX" &&
-        (pixMode !== "STATIC" || !pixKey || !pixReceiverName || !pixReceiverCity)
+        !useAutomaticPix &&
+        (!pixKey || !pixReceiverName || !pixReceiverCity)
       ) {
         return fail({
           code: "PIX_NOT_CONFIGURED",
@@ -982,7 +1518,7 @@ export function createCore(deps: CoreDependencies): Core {
 
         let pixCopyPaste: string | null = null;
         let pixQrCodeDataUrl: string | null = null;
-        if (participant.paymentMethod === "PIX") {
+        if (participant.paymentMethod === "PIX" && !useAutomaticPix) {
           pixCopyPaste = buildStaticPixBrCode({
             pixKey,
             receiverName: pixReceiverName,
@@ -1062,7 +1598,20 @@ export function createCore(deps: CoreDependencies): Core {
             };
           });
 
-          return txResult;
+          if (!txResult.ok || !useAutomaticPix || !automaticCredentials || !pixGateway) {
+            return txResult;
+          }
+
+          return await attachAutomaticPixCharge({
+            publicCode,
+            credentials: automaticCredentials,
+            campaignSlug: campaign.slug,
+            campaignTitle: campaign.title,
+            totalCents,
+            participantName: participant.participantName,
+            participantEmail: participant.participantEmail,
+            expiresAt,
+          });
         } catch (error) {
           if (isUniqueConstraintViolation(error)) {
             const occupiedNumbers = await findUnavailableNumbers(
@@ -1111,6 +1660,144 @@ export function createCore(deps: CoreDependencies): Core {
       }
 
       return formatPublicOrder(order);
+    },
+
+    async listOrdersByWhatsapp(
+      input: ListOrdersByWhatsappInput,
+    ): Promise<CoreResult<PublicOrderDetail[]>> {
+      const whatsapp = normalizeBrazilianWhatsapp(input.whatsapp);
+      if (!whatsapp) {
+        return fail({
+          code: "INVALID_WHATSAPP",
+          message: "Informe um número de WhatsApp válido com DDD.",
+        });
+      }
+
+      await reconcileExpiredOrdersAtomically(prisma, clock());
+
+      const campaignSlug =
+        typeof input.campaignSlug === "string" ? input.campaignSlug.trim() : "";
+
+      const orders = await prisma.order.findMany({
+        where: {
+          participantWhatsapp: whatsapp,
+          ...(campaignSlug ? { campaign: { slug: campaignSlug } } : {}),
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        include: PUBLIC_ORDER_INCLUDE,
+      });
+
+      return { ok: true, data: orders.map(formatPublicOrder) };
+    },
+
+    isPaymentSimulatorEnabled(): boolean {
+      return environment !== "production";
+    },
+
+    async simulatePaymentApproval(
+      publicCode: string,
+    ): Promise<CoreResult<PublicOrderDetail>> {
+      if (environment === "production") {
+        return fail({
+          code: "SIMULATOR_DISABLED",
+          message: "O Simulador Local de pagamento não está disponível em produção.",
+        });
+      }
+
+      const confirmed = await confirmOrderPayment(publicCode);
+      if (!confirmed.ok) {
+        return confirmed;
+      }
+      return { ok: true, data: confirmed.data.order };
+    },
+
+    async handlePixWebhook(
+      input: HandlePixWebhookInput,
+    ): Promise<CoreResult<PixWebhookResult>> {
+      const slug = typeof input.campaignSlug === "string" ? input.campaignSlug.trim() : "";
+      const campaign = slug
+        ? await prisma.campaign.findUnique({
+            where: { slug },
+            select: {
+              id: true,
+              pixMode: true,
+              automaticPixProvider: true,
+              automaticPixAccessToken: true,
+              automaticPixWebhookSecret: true,
+            },
+          })
+        : null;
+      if (!campaign) {
+        return fail({ code: "CAMPAIGN_NOT_FOUND", message: "Campanha não encontrada." });
+      }
+
+      const credentials = automaticPixCredentialsOf(campaign);
+      if (toPixMode(campaign.pixMode) !== "AUTOMATIC" || !credentials || !pixGateway) {
+        return fail({
+          code: "PIX_NOT_CONFIGURED",
+          message: "Esta Campanha não está configurada com Pix Automático.",
+        });
+      }
+
+      const resolution = await pixGateway.resolveNotification({
+        credentials,
+        request: input.request,
+      });
+      if (resolution.kind === "INVALID") {
+        return fail({
+          code: "INVALID_WEBHOOK",
+          message: "Notificação de pagamento com assinatura inválida.",
+        });
+      }
+      if (resolution.kind === "IGNORED") {
+        return { ok: true, data: { outcome: "IGNORED", publicCode: null } };
+      }
+
+      const order = await prisma.order.findFirst({
+        where: {
+          campaignId: campaign.id,
+          OR: [
+            { gatewayPaymentId: resolution.gatewayPaymentId },
+            ...(resolution.externalReference
+              ? [{ publicCode: resolution.externalReference.trim().toUpperCase() }]
+              : []),
+          ],
+        },
+        select: { publicCode: true, totalCents: true },
+      });
+      if (!order) {
+        return fail({
+          code: "ORDER_NOT_FOUND",
+          message: "Nenhum Pedido corresponde a este pagamento.",
+        });
+      }
+
+      if (resolution.status !== "APPROVED") {
+        return { ok: true, data: { outcome: "IGNORED", publicCode: order.publicCode } };
+      }
+
+      if (resolution.amountCents < order.totalCents) {
+        logger.warn(
+          `[pix] Pagamento ${resolution.gatewayPaymentId} com valor inferior ao Pedido ${order.publicCode}.`,
+        );
+        return fail({
+          code: "PAYMENT_AMOUNT_MISMATCH",
+          message: "O valor pago é inferior ao valor do Pedido.",
+        });
+      }
+
+      const confirmed = await confirmOrderPayment(order.publicCode);
+      if (!confirmed.ok) {
+        return confirmed;
+      }
+
+      return {
+        ok: true,
+        data: {
+          outcome: confirmed.data.newlyPaid ? "CONFIRMED" : "ALREADY_PAID",
+          publicCode: order.publicCode,
+        },
+      };
     },
 
     async authenticateOrganizer(
@@ -1434,6 +2121,216 @@ export function createCore(deps: CoreDependencies): Core {
         }
         throw error;
       }
+    },
+
+    async getOrganizerCampaignOrdersPanel(
+      actorOrganizerId: string,
+      campaignId: string,
+      filter?: OrganizerCampaignOrdersFilter,
+    ): Promise<CoreResult<OrganizerCampaignOrdersPanel>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      await reconcileExpiredOrdersAtomically(prisma, clock());
+
+      const campaign = await prisma.campaign.findUnique({
+        where: { id: campaignId },
+        include: ORGANIZER_CAMPAIGN_INCLUDE,
+      });
+
+      if (!campaign) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      const rawOrders = await prisma.order.findMany({
+        where: { campaignId: campaign.id },
+        orderBy: { createdAt: "desc" },
+        include: ORGANIZER_ORDER_INCLUDE,
+      });
+
+      const formattedOrders = rawOrders.map((order) =>
+        formatOrganizerOrder(order, filter?.receiptBaseUrl),
+      );
+
+      let confirmedRevenueCents = 0;
+      let pendingReservedCents = 0;
+      let pendingWhatsappCount = 0;
+
+      for (const order of formattedOrders) {
+        if (order.status === "PAID") {
+          confirmedRevenueCents += order.totalCents;
+          if (order.whatsappStatus === "PENDING") {
+            pendingWhatsappCount += 1;
+          }
+        } else if (order.status === "RESERVED") {
+          pendingReservedCents += order.totalCents;
+        }
+      }
+
+      const summary = formatOrganizerCampaignSummary(campaign);
+      const indicators: OrganizerCampaignOrdersIndicators = {
+        confirmedRevenueCents,
+        pendingReservedCents,
+        counters: summary.counters,
+        pendingWhatsappCount,
+        totalOrdersCount: formattedOrders.length,
+      };
+
+      const filteredOrders = formattedOrders.filter((order) =>
+        matchesOrganizerOrderFilter(order, filter),
+      );
+
+      return {
+        ok: true,
+        data: {
+          campaign: summary,
+          indicators,
+          orders: filteredOrders,
+        },
+      };
+    },
+
+    async confirmOrderPaymentManually(
+      actorOrganizerId: string,
+      orderId: string,
+      options?: { receiptBaseUrl?: string },
+    ): Promise<CoreResult<OrganizerOrderItem>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const result = await confirmOrderPaymentInDb(
+        { id: orderId },
+        { confirmedByOrganizerId: actorResult.data.id },
+      );
+      if (!result.ok) {
+        return result;
+      }
+
+      if (result.data.newlyPaid) {
+        await notifyReceiptByEmail(result.data.order, result.data.participantEmail);
+      }
+
+      const updated = await prisma.order.findUniqueOrThrow({
+        where: { id: result.data.orderId },
+        include: ORGANIZER_ORDER_INCLUDE,
+      });
+
+      return {
+        ok: true,
+        data: formatOrganizerOrder(updated, options?.receiptBaseUrl),
+      };
+    },
+
+    async cancelOrderReservation(
+      actorOrganizerId: string,
+      orderId: string,
+    ): Promise<CoreResult<OrganizerOrderItem>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedId = typeof orderId === "string" ? orderId.trim() : "";
+
+      return prisma.$transaction(async (tx) => {
+        const now = clock();
+        await reconcileExpiredOrdersInTx(tx, now);
+
+        const existing = normalizedId
+          ? await tx.order.findUnique({
+              where: { id: normalizedId },
+              include: ORGANIZER_ORDER_INCLUDE,
+            })
+          : null;
+
+        if (!existing) {
+          return fail<OrganizerOrderItem>({
+            code: "ORDER_NOT_FOUND",
+            message: "Pedido não encontrado.",
+          });
+        }
+
+        if (existing.status === "CANCELLED") {
+          return {
+            ok: true as const,
+            data: formatOrganizerOrder(existing),
+          };
+        }
+
+        if (existing.status !== "RESERVED") {
+          return fail<OrganizerOrderItem>({
+            code: "ORDER_NOT_CANCELLABLE",
+            message: "Apenas Reservas pendentes podem ser canceladas.",
+          });
+        }
+
+        await tx.numberAllocation.deleteMany({
+          where: { orderId: existing.id },
+        });
+
+        const cancelled = await tx.order.update({
+          where: { id: existing.id },
+          data: {
+            status: "CANCELLED",
+            updatedAt: now,
+          },
+          include: ORGANIZER_ORDER_INCLUDE,
+        });
+
+        return {
+          ok: true as const,
+          data: formatOrganizerOrder(cancelled),
+        };
+      });
+    },
+
+    async sendOrderWhatsappConfirmation(
+      actorOrganizerId: string,
+      orderId: string,
+      options?: { receiptBaseUrl?: string },
+    ): Promise<CoreResult<WhatsappConfirmationResult>> {
+      const updated = await updatePaidOrderWhatsappStatus(
+        actorOrganizerId,
+        orderId,
+        "SENT",
+        options?.receiptBaseUrl,
+      );
+      if (!updated.ok) {
+        return updated;
+      }
+
+      const whatsappUrl = updated.data.whatsappConfirmationUrl ?? "";
+      const whatsappMessage = updated.data.whatsappConfirmationMessage ?? "";
+
+      return {
+        ok: true,
+        data: {
+          order: updated.data,
+          whatsappUrl,
+          whatsappMessage,
+        },
+      };
+    },
+
+    async setOrderWhatsappStatus(
+      actorOrganizerId: string,
+      orderId: string,
+      status: WhatsappDeliveryStatus,
+      options?: { receiptBaseUrl?: string },
+    ): Promise<CoreResult<OrganizerOrderItem>> {
+      return updatePaidOrderWhatsappStatus(
+        actorOrganizerId,
+        orderId,
+        status,
+        options?.receiptBaseUrl,
+      );
     },
   };
 }
