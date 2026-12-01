@@ -18,7 +18,6 @@ export async function GET(
 
   return NextResponse.json({
     status: campaign.status,
-    pixMode: campaign.pixMode,
     acceptsCash: campaign.acceptsCash,
     counters: campaign.counters,
     numbers: campaign.numbers,

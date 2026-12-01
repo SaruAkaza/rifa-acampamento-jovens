@@ -323,33 +323,6 @@ export function OrderDetailView({ initialOrder }: OrderDetailViewProps) {
             </div>
           </div>
         ) : null}
-
-        {/* Pago ou Cancelado */}
-        {order.status === "PAID" ? (
-          <div className="mt-6 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] p-5">
-            <h2 className="text-lg font-bold text-[#166534]">
-              Pagamento confirmado!
-            </h2>
-            <p className="mt-1.5 text-sm text-[#166534]">
-              Seus Números estão garantidos nesta Campanha.
-              {order.paidAt
-                ? ` Confirmação registrada em ${formatDateTimePtBr(order.paidAt)}.`
-                : ""}
-            </p>
-          </div>
-        ) : null}
-
-        {order.status === "CANCELLED" ? (
-          <div className="mt-6 rounded-2xl border border-[#CBD5E1] bg-[#F1F5F9] p-5">
-            <h2 className="text-lg font-bold text-[#475569]">
-              Reserva cancelada
-            </h2>
-            <p className="mt-1.5 text-sm text-[#475569]">
-              Este Pedido foi cancelado e os Números retornaram para Disponível na
-              grade da Campanha.
-            </p>
-          </div>
-        ) : null}
       </section>
     </main>
   );

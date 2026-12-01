@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   formatCurrencyBrl,
+  formatNumberLabel,
   type PaymentMethod,
   type PublicOrderDetail,
   type SelectedNumberItem,
@@ -11,18 +12,20 @@ import {
 interface OrderCheckoutDialogProps {
   isOpen: boolean;
   campaignSlug: string;
+  totalNumbers: number;
   selectedItems: SelectedNumberItem[];
   totalCents: number;
   reservationExpirationMinutes: number;
   acceptsCash: boolean;
   onClose: () => void;
   onSuccess: (order: PublicOrderDetail) => void;
-  onUnavailableConflict: (unavailableNumbers: number[], message: string) => void;
+  onUnavailableConflict: (unavailableNumbers: number[], conflictMessage: string) => void;
 }
 
 export function OrderCheckoutDialog({
   isOpen,
   campaignSlug,
+  totalNumbers,
   selectedItems,
   totalCents,
   reservationExpirationMinutes,
@@ -104,11 +107,12 @@ export function OrderCheckoutDialog({
           unavailable &&
           unavailable.length > 0
         ) {
-          const message =
-            errorInfo.message ??
-            "Alguns Números selecionados acabaram de ficar indisponíveis.";
-          setErrorMessage(message);
-          onUnavailableConflict(unavailable, message);
+          const labels = unavailable
+            .map((value) => formatNumberLabel(value, totalNumbers))
+            .join(", ");
+          const conflictMessage = `Os Números ${labels} acabaram de ficar indisponíveis e foram removidos da sua seleção. Revise os Números restantes antes de confirmar.`;
+          setErrorMessage(conflictMessage);
+          onUnavailableConflict(unavailable, conflictMessage);
           return;
         }
 

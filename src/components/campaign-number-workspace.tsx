@@ -264,17 +264,13 @@ export function CampaignNumberWorkspace({
     router.push(`/pedidos/${encodeURIComponent(order.publicCode)}`);
   }
 
-  function handleCheckoutConflict(unavailable: number[], message: string) {
+  function handleCheckoutConflict(unavailable: number[], conflictMessage: string) {
     const unavailableSet = new Set(unavailable);
     const remaining = selectedNumbers.filter((value) => !unavailableSet.has(value));
-    const labels = unavailable
-      .map((value) => formatNumberLabel(value, totalNumbers))
-      .join(", ");
     setSelectedNumbers(remaining);
     void refreshLiveState();
 
-    const conflictNotice = `Os Números ${labels} acabaram de ficar indisponíveis e foram removidos da sua seleção (${message}).`;
-    showError(conflictNotice);
+    showError(conflictMessage);
     if (remaining.length === 0) {
       setIsCheckoutOpen(false);
     }
@@ -707,6 +703,7 @@ export function CampaignNumberWorkspace({
       <OrderCheckoutDialog
         isOpen={isCheckoutOpen}
         campaignSlug={campaignSlug}
+        totalNumbers={totalNumbers}
         selectedItems={selectedItems}
         totalCents={totalCents}
         reservationExpirationMinutes={reservationExpirationMinutes}

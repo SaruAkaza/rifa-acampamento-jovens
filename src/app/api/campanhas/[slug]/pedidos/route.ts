@@ -46,6 +46,19 @@ export async function POST(
       ? body.numbers.filter((item): item is number => typeof item === "number")
       : [];
 
+    if (body.paymentMethod !== "PIX" && body.paymentMethod !== "CASH") {
+      return NextResponse.json(
+        {
+          error: {
+            code: "INVALID_PAYMENT_METHOD",
+            message: "Forma de pagamento inválida. Escolha Pix ou Dinheiro.",
+          },
+        },
+        { status: 400 },
+      );
+    }
+    const paymentMethod: PaymentMethod = body.paymentMethod;
+
     const core = await getSeededCore();
     const result = await core.createOrder({
       campaignSlug: slug,
@@ -56,7 +69,7 @@ export async function POST(
         typeof body.participantWhatsapp === "string" ? body.participantWhatsapp : "",
       participantEmail:
         typeof body.participantEmail === "string" ? body.participantEmail : null,
-      paymentMethod: body.paymentMethod as PaymentMethod,
+      paymentMethod,
     });
 
     if (!result.ok) {

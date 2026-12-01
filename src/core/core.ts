@@ -1,5 +1,8 @@
-import { Prisma } from "@prisma/client";
-import { reconcileExpiredOrders } from "./expiration";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import {
+  reconcileExpiredOrdersAtomically,
+  reconcileExpiredOrdersInTx,
+} from "./expiration";
 import { formatNumberLabel } from "./format";
 import { buildStaticPixBrCode } from "./pix-brcode";
 import { generatePixQrCodeDataUrl } from "./qrcode";
@@ -32,6 +35,23 @@ import { validateOrderParticipantInput } from "./validation";
 const PUBLIC_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PUBLIC_CODE_SUFFIX_LENGTH = 6;
 const MAX_TRANSACTION_ATTEMPTS = 5;
+
+const PUBLIC_ORDER_INCLUDE = {
+  campaign: {
+    select: {
+      slug: true,
+      title: true,
+      subtitle: true,
+      pixMode: true,
+      totalNumbers: true,
+      unitPriceCents: true,
+    },
+  },
+  allocations: {
+    select: { number: true },
+    orderBy: { number: "asc" },
+  },
+} as const;
 
 class RetryOrderTransactionError extends Error {}
 
@@ -249,10 +269,78 @@ function formatPublicOrder(order: {
   };
 }
 
+function buildUnavailableNumbersError(
+  unavailableNumbers: number[],
+  totalNumbers: number,
+): CoreError {
+  const labels = unavailableNumbers
+    .map((number) => formatNumberLabel(number, totalNumbers))
+    .join(", ");
+  const message =
+    unavailableNumbers.length === 1
+      ? `O Número ${labels} acabou de ser reservado ou pago por outro Participante.`
+      : `Os Números ${labels} acabaram de ser reservados ou pagos por outro Participante.`;
+
+  return {
+    code: "NUMBERS_UNAVAILABLE",
+    message,
+    unavailableNumbers,
+  };
+}
+
+async function findUnavailableNumbers(
+  client: PrismaClient | Prisma.TransactionClient,
+  campaignId: string,
+  numbers: number[],
+): Promise<number[]> {
+  const occupied = await client.numberAllocation.findMany({
+    where: {
+      campaignId,
+      number: { in: numbers },
+      order: {
+        status: { in: ["RESERVED", "PAID"] },
+      },
+    },
+    select: { number: true },
+    orderBy: { number: "asc" },
+  });
+  return occupied.map((item) => item.number);
+}
+
 export function createCore(deps: CoreDependencies): Core {
   const { prisma } = deps;
   const random = deps.random ?? Math.random;
   const clock = deps.clock ?? (() => new Date());
+
+  async function findActiveCampaignForSelection(slug: string) {
+    const campaign = await prisma.campaign.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        slug: true,
+        status: true,
+        totalNumbers: true,
+        unitPriceCents: true,
+        maxNumbersPerOrder: true,
+      },
+    });
+
+    if (!campaign) {
+      return fail<never>({
+        code: "CAMPAIGN_NOT_FOUND",
+        message: "Campanha não encontrada.",
+      });
+    }
+
+    if (campaign.status !== "ACTIVE") {
+      return fail<never>({
+        code: "CAMPAIGN_NOT_ACTIVE",
+        message: "Esta Campanha não está aberta para novas seleções.",
+      });
+    }
+
+    return { ok: true as const, data: campaign };
+  }
 
   async function findActiveCampaignForOrder(slug: string) {
     const campaign = await prisma.campaign.findUnique({
@@ -298,12 +386,12 @@ export function createCore(deps: CoreDependencies): Core {
     },
 
     async expireOverdueReservations(): Promise<ExpireReservationsResult> {
-      const expiredCount = await reconcileExpiredOrders(prisma, clock());
+      const expiredCount = await reconcileExpiredOrdersAtomically(prisma, clock());
       return { expiredCount };
     },
 
     async listActiveCampaigns(): Promise<PublicCampaignSummary[]> {
-      await reconcileExpiredOrders(prisma, clock());
+      await reconcileExpiredOrdersAtomically(prisma, clock());
 
       const campaigns = await prisma.campaign.findMany({
         where: { status: "ACTIVE" },
@@ -350,7 +438,7 @@ export function createCore(deps: CoreDependencies): Core {
     },
 
     async getPublicCampaignBySlug(slug: string): Promise<PublicCampaignDetail | null> {
-      await reconcileExpiredOrders(prisma, clock());
+      await reconcileExpiredOrdersAtomically(prisma, clock());
 
       const campaign = await prisma.campaign.findUnique({
         where: { slug },
@@ -435,9 +523,9 @@ export function createCore(deps: CoreDependencies): Core {
     async previewSelection(
       input: PreviewSelectionInput,
     ): Promise<CoreResult<SelectionSummary>> {
-      await reconcileExpiredOrders(prisma, clock());
+      await reconcileExpiredOrdersAtomically(prisma, clock());
 
-      const campaignResult = await findActiveCampaignForOrder(input.campaignSlug);
+      const campaignResult = await findActiveCampaignForSelection(input.campaignSlug);
       if (!campaignResult.ok) {
         return campaignResult;
       }
@@ -500,9 +588,9 @@ export function createCore(deps: CoreDependencies): Core {
         });
       }
 
-      await reconcileExpiredOrders(prisma, clock());
+      await reconcileExpiredOrdersAtomically(prisma, clock());
 
-      const campaignResult = await findActiveCampaignForOrder(input.campaignSlug);
+      const campaignResult = await findActiveCampaignForSelection(input.campaignSlug);
       if (!campaignResult.ok) {
         return campaignResult;
       }
@@ -677,7 +765,7 @@ export function createCore(deps: CoreDependencies): Core {
           const txResult = await prisma.$transaction(async (tx) => {
             // Reconcile first inside the transaction so expired holds are freed
             // and SQLite acquires the write lock up front before reading availability.
-            await reconcileExpiredOrders(tx, now);
+            await reconcileExpiredOrdersInTx(tx, now);
 
             const currentCampaign = await tx.campaign.findUnique({
               where: { id: campaign.id },
@@ -690,25 +778,15 @@ export function createCore(deps: CoreDependencies): Core {
               });
             }
 
-            const occupied = await tx.numberAllocation.findMany({
-              where: {
-                campaignId: campaign.id,
-                number: { in: uniqueNumbers },
-                order: {
-                  status: { in: ["RESERVED", "PAID"] },
-                },
-              },
-              select: { number: true },
-              orderBy: { number: "asc" },
-            });
-
-            if (occupied.length > 0) {
-              return fail<PublicOrderDetail>({
-                code: "NUMBERS_UNAVAILABLE",
-                message:
-                  "Alguns Números selecionados acabaram de ser reservados ou pagos por outro Participante.",
-                unavailableNumbers: occupied.map((item) => item.number),
-              });
+            const occupiedNumbers = await findUnavailableNumbers(
+              tx,
+              campaign.id,
+              uniqueNumbers,
+            );
+            if (occupiedNumbers.length > 0) {
+              return fail<PublicOrderDetail>(
+                buildUnavailableNumbersError(occupiedNumbers, campaign.totalNumbers),
+              );
             }
 
             const existingCode = await tx.order.findUnique({
@@ -743,22 +821,7 @@ export function createCore(deps: CoreDependencies): Core {
                   })),
                 },
               },
-              include: {
-                campaign: {
-                  select: {
-                    slug: true,
-                    title: true,
-                    subtitle: true,
-                    pixMode: true,
-                    totalNumbers: true,
-                    unitPriceCents: true,
-                  },
-                },
-                allocations: {
-                  select: { number: true },
-                  orderBy: { number: "asc" },
-                },
-              },
+              include: PUBLIC_ORDER_INCLUDE,
             });
 
             return {
@@ -770,25 +833,16 @@ export function createCore(deps: CoreDependencies): Core {
           return txResult;
         } catch (error) {
           if (isUniqueConstraintViolation(error)) {
-            const occupied = await prisma.numberAllocation.findMany({
-              where: {
-                campaignId: campaign.id,
-                number: { in: uniqueNumbers },
-                order: {
-                  status: { in: ["RESERVED", "PAID"] },
-                },
-              },
-              select: { number: true },
-              orderBy: { number: "asc" },
-            });
+            const occupiedNumbers = await findUnavailableNumbers(
+              prisma,
+              campaign.id,
+              uniqueNumbers,
+            );
 
-            if (occupied.length > 0) {
-              return fail({
-                code: "NUMBERS_UNAVAILABLE",
-                message:
-                  "Alguns Números selecionados acabaram de ser reservados ou pagos por outro Participante.",
-                unavailableNumbers: occupied.map((item) => item.number),
-              });
+            if (occupiedNumbers.length > 0) {
+              return fail(
+                buildUnavailableNumbersError(occupiedNumbers, campaign.totalNumbers),
+              );
             }
 
             if (attempt < MAX_TRANSACTION_ATTEMPTS - 1) {
@@ -813,26 +867,11 @@ export function createCore(deps: CoreDependencies): Core {
         return null;
       }
 
-      await reconcileExpiredOrders(prisma, clock());
+      await reconcileExpiredOrdersAtomically(prisma, clock());
 
       const order = await prisma.order.findUnique({
         where: { publicCode: normalizedCode },
-        include: {
-          campaign: {
-            select: {
-              slug: true,
-              title: true,
-              subtitle: true,
-              pixMode: true,
-              totalNumbers: true,
-              unitPriceCents: true,
-            },
-          },
-          allocations: {
-            select: { number: true },
-            orderBy: { number: "asc" },
-          },
-        },
+        include: PUBLIC_ORDER_INCLUDE,
       });
 
       if (!order) {
