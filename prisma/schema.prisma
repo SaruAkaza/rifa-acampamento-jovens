@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Organizer {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Campaign {
+  id                           String             @id @default(cuid())
+  slug                         String             @unique
+  title                        String
+  subtitle                     String
+  description                  String
+  prizeDescription             String
+  drawRule                     String
+  status                       String             @default("DRAFT")
+  totalNumbers                 Int
+  unitPriceCents               Int
+  maxNumbersPerOrder           Int                @default(50)
+  reservationExpirationMinutes Int                @default(30)
+  pixMode                      String             @default("STATIC")
+  acceptsCash                  Boolean            @default(true)
+  pixKey                       String?
+  pixReceiverName              String?
+  pixReceiverCity              String?
+  createdAt                    DateTime           @default(now())
+  updatedAt                    DateTime           @updatedAt
+  images                       CampaignImage[]
+  orders                       Order[]
+  allocations                  NumberAllocation[]
+}
+
+model CampaignImage {
+  id         String   @id @default(cuid())
+  campaignId String
+  url        String
+  alt        String
+  sortOrder  Int      @default(0)
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, sortOrder])
+}
+
+model Order {
+  id                  String             @id @default(cuid())
+  publicCode          String             @unique
+  campaignId          String
+  participantName     String
+  participantWhatsapp String
+  participantEmail    String?
+  paymentMethod       String
+  totalCents          Int
+  status              String             @default("RESERVED")
+  expiresAt           DateTime
+  paidAt              DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  campaign            Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  allocations         NumberAllocation[]
+
+  @@index([campaignId, status])
+}
+
+model NumberAllocation {
+  id         String   @id @default(cuid())
+  campaignId String
+  number     Int
+  orderId    String
+  createdAt  DateTime @default(now())
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, number])
+  @@index([orderId])
+}

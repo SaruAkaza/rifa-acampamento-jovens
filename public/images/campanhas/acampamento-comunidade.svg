@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Fogueira e encontro de jovens sob céu estrelado">
+  <rect width="800" height="500" fill="#122620" />
+  <circle cx="150" cy="95" r="4" fill="#FEF3C7" />
+  <circle cx="290" cy="70" r="3" fill="#FEF3C7" />
+  <circle cx="520" cy="110" r="4" fill="#FEF3C7" />
+  <circle cx="670" cy="80" r="3" fill="#FEF3C7" />
+  <circle cx="400" cy="315" r="120" fill="#B45309" opacity="0.22" />
+  <path d="M400 190 C445 245 455 295 400 340 C345 295 355 245 400 190 Z" fill="#F59E0B" />
+  <path d="M400 235 C426 268 430 302 400 332 C370 302 374 268 400 235 Z" fill="#FEF3C7" />
+  <rect x="315" y="340" width="170" height="22" rx="10" transform="rotate(-12 400 351)" fill="#78350F" />
+  <rect x="315" y="340" width="170" height="22" rx="10" transform="rotate(12 400 351)" fill="#92400E" />
+  <circle cx="205" cy="340" r="28" fill="#4B7F68" />
+  <path d="M160 440 C160 390 250 390 250 440 Z" fill="#2D6A4F" />
+  <circle cx="595" cy="340" r="28" fill="#4B7F68" />
+  <path d="M550 440 C550 390 640 390 640 440 Z" fill="#2D6A4F" />
+  <text x="400" y="465" text-anchor="middle" fill="#F8F9F6" font-family="system-ui, sans-serif" font-size="22" font-weight="600">Comunhão, Palavra e Propósito</text>
+</svg>

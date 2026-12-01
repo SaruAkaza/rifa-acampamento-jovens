@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import Link from "next/link";
+import "./globals.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  weight: ["600", "700", "800"],
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  weight: ["400", "500", "600"],
+});
+
+export const metadata: Metadata = {
+  title: "Ação entre Amigos — Campanhas da Igreja",
+  description:
+    "Escolha seus Números e acompanhe as Campanhas de arrecadação da igreja.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="pt-BR" className={`${plusJakarta.variable} ${inter.variable}`}>
+      <body className="min-h-screen antialiased">
+        <header className="border-b border-[#E2E8E2] bg-white">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#122620] hover:text-[#166534]"
+            >
+              <span
+                aria-hidden="true"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#166534] text-sm font-bold text-white"
+              >
+                AJ
+              </span>
+              <span>Ação entre Amigos</span>
+            </Link>
+            <nav aria-label="Navegação principal" className="text-sm font-medium text-[#4B5D56]">
+              <Link href="/" className="rounded-md px-3 py-1.5 hover:bg-[#F8F9F6] hover:text-[#122620]">
+                Campanhas ativas
+              </Link>
+            </nav>
+          </div>
+        </header>
+        {children}
+      </body>
+    </html>
+  );
+}

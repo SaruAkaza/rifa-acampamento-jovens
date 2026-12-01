@@ -1,0 +1,535 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import type {
+  CampaignCounters,
+  PublicCampaignNumber,
+  QuickPickResult,
+} from "@/core";
+import { formatCurrencyBrl, formatNumberLabel } from "@/core/format";
+
+type StatusFilter = "ALL" | "AVAILABLE" | "RESERVED" | "PAID";
+
+interface CampaignNumberWorkspaceProps {
+  campaignSlug: string;
+  totalNumbers: number;
+  unitPriceCents: number;
+  maxNumbersPerOrder: number;
+  counters: CampaignCounters;
+  numbers: PublicCampaignNumber[];
+}
+
+interface OccupiedInspector {
+  label: string;
+  status: "RESERVED" | "PAID";
+  participantName: string | null;
+}
+
+function getStorageKey(slug: string): string {
+  return `rifa:selecao:${slug}`;
+}
+
+export function CampaignNumberWorkspace({
+  campaignSlug,
+  totalNumbers,
+  unitPriceCents,
+  maxNumbersPerOrder,
+  counters,
+  numbers,
+}: CampaignNumberWorkspaceProps) {
+  const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
+  const [hasHydratedSelection, setHasHydratedSelection] = useState(false);
+  const [filter, setFilter] = useState<StatusFilter>("ALL");
+  const [customQuantity, setCustomQuantity] = useState("5");
+  const [isPicking, setIsPicking] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [feedbackKind, setFeedbackKind] = useState<"info" | "error">("info");
+  const [occupiedInfo, setOccupiedInfo] = useState<OccupiedInspector | null>(null);
+
+  const availableNumberSet = useMemo(() => {
+    const set = new Set<number>();
+    for (const item of numbers) {
+      if (item.status === "AVAILABLE") {
+        set.add(item.number);
+      }
+    }
+    return set;
+  }, [numbers]);
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(getStorageKey(campaignSlug));
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          const validStored = Array.from(
+            new Set(
+              parsed.filter(
+                (item): item is number =>
+                  typeof item === "number" && availableNumberSet.has(item),
+              ),
+            ),
+          )
+            .slice(0, maxNumbersPerOrder)
+            .sort((a, b) => a - b);
+          setSelectedNumbers(validStored);
+        }
+      }
+    } catch {
+      // Ignore storage read errors in restricted browsers.
+    } finally {
+      setHasHydratedSelection(true);
+    }
+  }, [availableNumberSet, campaignSlug, maxNumbersPerOrder]);
+
+  useEffect(() => {
+    if (!hasHydratedSelection) {
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(
+        getStorageKey(campaignSlug),
+        JSON.stringify(selectedNumbers),
+      );
+    } catch {
+      // Ignore storage write errors in restricted browsers.
+    }
+  }, [campaignSlug, hasHydratedSelection, selectedNumbers]);
+
+  const selectedSet = useMemo(() => new Set(selectedNumbers), [selectedNumbers]);
+
+  const filteredNumbers = useMemo(() => {
+    if (filter === "ALL") {
+      return numbers;
+    }
+    return numbers.filter((item) => item.status === filter);
+  }, [filter, numbers]);
+
+  const selectedItems = useMemo(
+    () =>
+      selectedNumbers.map((value) => ({
+        number: value,
+        label: formatNumberLabel(value, totalNumbers),
+      })),
+    [selectedNumbers, totalNumbers],
+  );
+
+  const totalCents = selectedNumbers.length * unitPriceCents;
+
+  function showError(message: string) {
+    setFeedbackKind("error");
+    setFeedbackMessage(message);
+  }
+
+  function showInfo(message: string) {
+    setFeedbackKind("info");
+    setFeedbackMessage(message);
+  }
+
+  function handleNumberClick(item: PublicCampaignNumber) {
+    setOccupiedInfo(null);
+
+    if (item.status !== "AVAILABLE") {
+      setOccupiedInfo({
+        label: item.label,
+        status: item.status,
+        participantName: item.participantName,
+      });
+      return;
+    }
+
+    if (selectedSet.has(item.number)) {
+      setSelectedNumbers((current) =>
+        current.filter((value) => value !== item.number),
+      );
+      setFeedbackMessage(null);
+      return;
+    }
+
+    if (selectedNumbers.length >= maxNumbersPerOrder) {
+      showError(
+        `Limite máximo de ${maxNumbersPerOrder} Números por Pedido atingido.`,
+      );
+      return;
+    }
+
+    setSelectedNumbers((current) =>
+      [...current, item.number].sort((a, b) => a - b),
+    );
+    setFeedbackMessage(null);
+  }
+
+  function handleClearSelection() {
+    setSelectedNumbers([]);
+    setOccupiedInfo(null);
+    setFeedbackMessage(null);
+  }
+
+  async function handleQuickPick(quantity: number) {
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      showError("Informe uma quantidade válida maior que zero.");
+      return;
+    }
+
+    if (selectedNumbers.length + quantity > maxNumbersPerOrder) {
+      const remainingLimit = Math.max(
+        0,
+        maxNumbersPerOrder - selectedNumbers.length,
+      );
+      showError(
+        remainingLimit === 0
+          ? `Você já atingiu o limite máximo de ${maxNumbersPerOrder} Números por Pedido.`
+          : `Você pode adicionar no máximo mais ${remainingLimit} Número(s) neste Pedido (limite de ${maxNumbersPerOrder}).`,
+      );
+      return;
+    }
+
+    setIsPicking(true);
+    setOccupiedInfo(null);
+    try {
+      const response = await fetch(
+        `/api/campanhas/${encodeURIComponent(campaignSlug)}/escolha-rapida`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            quantity,
+            alreadySelectedNumbers: selectedNumbers,
+          }),
+        },
+      );
+
+      const payload = (await response.json()) as
+        | QuickPickResult
+        | { error?: { message?: string } };
+
+      if (!response.ok || !("selectedNumbers" in payload)) {
+        const message =
+          "error" in payload && payload.error?.message
+            ? payload.error.message
+            : "Não foi possível completar a Escolha rápida.";
+        showError(message);
+        return;
+      }
+
+      const nextNumbers = payload.selectedNumbers.map((item) => item.number);
+      setSelectedNumbers(nextNumbers);
+      const pickedLabels = payload.pickedNumbers
+        .map((item) => item.label)
+        .join(", ");
+      showInfo(`Escolha rápida adicionou: ${pickedLabels}.`);
+    } catch {
+      showError("Erro de conexão ao executar a Escolha rápida.");
+    } finally {
+      setIsPicking(false);
+    }
+  }
+
+  const filterOptions: Array<{
+    key: StatusFilter;
+    label: string;
+    count: number;
+  }> = [
+    { key: "ALL", label: "Todos", count: counters.total },
+    { key: "AVAILABLE", label: "Disponíveis", count: counters.available },
+    { key: "RESERVED", label: "Reservados", count: counters.reserved },
+    { key: "PAID", label: "Pagos", count: counters.paid },
+  ];
+
+  return (
+    <div className="space-y-6 pb-40">
+      {/* Bloco de Escolha rápida */}
+      <section
+        aria-label="Escolha rápida de Números"
+        className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs"
+      >
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-[#122620]">Escolha rápida</h2>
+            <p className="mt-1 text-sm text-[#4B5D56]">
+              Selecione Números disponíveis aleatoriamente (limite de{" "}
+              <span className="tabular-nums font-semibold text-[#122620]">
+                {maxNumbersPerOrder}
+              </span>{" "}
+              Números por Pedido).
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {[1, 5, 10].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                disabled={isPicking}
+                onClick={() => void handleQuickPick(preset)}
+                className="min-h-10 rounded-xl border border-[#166534]/30 bg-[#E8F5EC] px-3.5 py-2 text-sm font-semibold text-[#166534] transition-colors hover:bg-[#D5EDD9] disabled:opacity-50"
+              >
+                +{preset} aleatório{preset > 1 ? "s" : ""}
+              </button>
+            ))}
+
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleQuickPick(Number.parseInt(customQuantity, 10));
+              }}
+            >
+              <label htmlFor="quick-pick-quantity" className="sr-only">
+                Quantidade para Escolha rápida
+              </label>
+              <input
+                id="quick-pick-quantity"
+                type="number"
+                min={1}
+                max={maxNumbersPerOrder}
+                value={customQuantity}
+                onChange={(event) => setCustomQuantity(event.target.value)}
+                className="tabular-nums h-10 w-20 rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-sm font-medium text-[#122620] focus:border-[#166534] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={isPicking}
+                className="min-h-10 rounded-xl bg-[#166534] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#14532D] disabled:opacity-50"
+              >
+                {isPicking ? "Escolhendo..." : "Escolher aleatórios"}
+              </button>
+            </form>
+
+            {selectedNumbers.length > 0 ? (
+              <button
+                type="button"
+                onClick={handleClearSelection}
+                className="min-h-10 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-3.5 py-2 text-sm font-medium text-[#4B5D56] transition-colors hover:bg-[#EDF2EE] hover:text-[#122620]"
+              >
+                Limpar seleção
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {feedbackMessage ? (
+          <div
+            role={feedbackKind === "error" ? "alert" : "status"}
+            className={`mt-4 rounded-xl border px-4 py-2.5 text-sm font-medium ${
+              feedbackKind === "error"
+                ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]"
+                : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+            }`}
+          >
+            {feedbackMessage}
+          </div>
+        ) : null}
+      </section>
+
+      {/* Legenda e filtros */}
+      <section
+        aria-label="Filtros e legenda da grade de Números"
+        className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs"
+      >
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div
+            role="tablist"
+            aria-label="Filtrar Números por status"
+            className="flex flex-wrap gap-2"
+          >
+            {filterOptions.map((option) => {
+              const isSelected = filter === option.key;
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setFilter(option.key)}
+                  className={`min-h-10 rounded-xl border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                    isSelected
+                      ? "border-[#122620] bg-[#122620] text-white"
+                      : "border-[#E2E8E2] bg-[#F8F9F6] text-[#4B5D56] hover:bg-[#EDF2EE] hover:text-[#122620]"
+                  }`}
+                >
+                  {option.label}{" "}
+                  <span className="tabular-nums opacity-80">
+                    ({option.count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <ul
+            aria-label="Legenda dos estados dos Números"
+            className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#4B5D56]"
+          >
+            <li className="flex items-center gap-1.5">
+              <span className="inline-block h-3.5 w-3.5 rounded border border-[#CBD5E1] bg-white" />
+              <span>Disponível</span>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="inline-block h-3.5 w-3.5 rounded bg-[#166534]" />
+              <span>Selecionado</span>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="inline-block h-3.5 w-3.5 rounded border border-[#F59E0B] bg-[#FEF3C7]" />
+              <span>Reservado</span>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="inline-block h-3.5 w-3.5 rounded border border-[#CBD5E1] bg-[#F1F5F9]" />
+              <span>Pago</span>
+            </li>
+          </ul>
+        </div>
+
+        {occupiedInfo ? (
+          <div
+            role="status"
+            className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-4 py-2.5 text-sm text-[#122620]"
+          >
+            <span>
+              Número{" "}
+              <strong className="tabular-nums">{occupiedInfo.label}</strong>{" "}
+              está{" "}
+              <strong>
+                {occupiedInfo.status === "PAID" ? "Pago" : "Reservado"}
+              </strong>
+              {occupiedInfo.participantName
+                ? ` — Participante: ${occupiedInfo.participantName}`
+                : "."}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOccupiedInfo(null)}
+              className="text-xs font-medium text-[#4B5D56] hover:text-[#122620]"
+            >
+              Fechar
+            </button>
+          </div>
+        ) : null}
+
+        {/* Grade de Números */}
+        {filteredNumbers.length === 0 ? (
+          <div className="mt-6 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8F9F6] p-8 text-center text-sm text-[#4B5D56]">
+            Nenhum Número encontrado com o filtro selecionado.
+          </div>
+        ) : (
+          <div
+            aria-label="Grade de Números da Campanha"
+            className="mt-5 grid grid-cols-5 gap-2 sm:grid-cols-8 md:grid-cols-10"
+          >
+            {filteredNumbers.map((item) => {
+              const isSelected = selectedSet.has(item.number);
+
+              let stateClasses =
+                "border-[#CBD5E1] bg-white text-[#122620] hover:border-[#166534] hover:bg-[#E8F5EC]";
+              let statusText = "Disponível";
+
+              if (isSelected) {
+                stateClasses =
+                  "border-[#166534] bg-[#166534] text-white shadow-xs";
+                statusText = "Selecionado";
+              } else if (item.status === "RESERVED") {
+                stateClasses =
+                  "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E] hover:bg-[#FDE68A]";
+                statusText = "Reservado";
+              } else if (item.status === "PAID") {
+                stateClasses =
+                  "border-[#CBD5E1] bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]";
+                statusText = "Pago";
+              }
+
+              return (
+                <button
+                  key={item.number}
+                  type="button"
+                  onClick={() => handleNumberClick(item)}
+                  aria-pressed={item.status === "AVAILABLE" ? isSelected : undefined}
+                  aria-label={`Número ${item.label} — ${statusText}`}
+                  data-status={isSelected ? "SELECTED" : item.status}
+                  className={`tabular-nums min-h-11 rounded-xl border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534] ${stateClasses}`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Barra fixa de resumo do Pedido */}
+      <aside
+        aria-label="Resumo do Pedido"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8E2] bg-white/95 shadow-lg backdrop-blur"
+      >
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <p className="text-sm font-medium text-[#4B5D56]">
+                Números selecionados:{" "}
+                <strong
+                  data-testid="selected-count"
+                  className="tabular-nums text-base font-bold text-[#122620]"
+                >
+                  {selectedItems.length}
+                </strong>
+                <span className="text-xs text-[#4B5D56]">
+                  {" "}
+                  (máx. {maxNumbersPerOrder})
+                </span>
+              </p>
+              <p className="text-sm font-medium text-[#4B5D56]">
+                Valor total:{" "}
+                <strong
+                  data-testid="selected-total"
+                  className="tabular-nums text-lg font-bold text-[#166534]"
+                >
+                  {formatCurrencyBrl(totalCents)}
+                </strong>
+              </p>
+            </div>
+
+            {selectedItems.length > 0 ? (
+              <div
+                aria-label="Lista de Números escolhidos"
+                className="mt-2 flex max-h-16 flex-wrap gap-1.5 overflow-y-auto"
+              >
+                {selectedItems.map((item) => (
+                  <button
+                    key={item.number}
+                    type="button"
+                    onClick={() =>
+                      setSelectedNumbers((current) =>
+                        current.filter((value) => value !== item.number),
+                      )
+                    }
+                    aria-label={`Remover Número ${item.label}`}
+                    className="tabular-nums inline-flex items-center gap-1 rounded-lg border border-[#166534]/25 bg-[#E8F5EC] px-2 py-0.5 text-xs font-semibold text-[#166534] hover:bg-[#D5EDD9]"
+                  >
+                    <span>{item.label}</span>
+                    <span aria-hidden="true">×</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-[#4B5D56]">
+                Clique nos Números disponíveis na grade ou use a Escolha rápida
+                para montar seu Pedido.
+              </p>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            {selectedItems.length > 0 ? (
+              <button
+                type="button"
+                onClick={handleClearSelection}
+                className="min-h-10 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6]"
+              >
+                Limpar seleção
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}

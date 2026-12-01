@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Amanhecer no Acampamento de Jovens">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D9EFE2" />
+      <stop offset="65%" stop-color="#F6F3DF" />
+      <stop offset="100%" stop-color="#FCE7C8" />
+    </linearGradient>
+    <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D6A4F" />
+      <stop offset="100%" stop-color="#1B4332" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#sky)" />
+  <circle cx="620" cy="145" r="56" fill="#F59E0B" opacity="0.88" />
+  <circle cx="620" cy="145" r="82" fill="#F59E0B" opacity="0.18" />
+  <path d="M0 320 L180 185 L340 295 L510 170 L690 285 L800 225 L800 500 L0 500 Z" fill="#74A58E" opacity="0.55" />
+  <path d="M0 360 Q220 300 440 355 T800 330 L800 500 L0 500 Z" fill="url(#hill1)" />
+  <path d="M120 390 L165 295 L210 390 Z" fill="#122620" />
+  <path d="M195 395 L230 325 L265 395 Z" fill="#166534" />
+  <path d="M620 400 L660 315 L700 400 Z" fill="#122620" />
+  <path d="M350 415 L430 325 L510 415 Z" fill="#F59E0B" />
+  <path d="M430 325 L510 415 L465 415 L430 360 L395 415 L350 415 Z" fill="#D97706" />
+  <path d="M412 415 L430 368 L448 415 Z" fill="#122620" />
+  <rect x="0" y="415" width="800" height="85" fill="#122620" opacity="0.92" />
+  <text x="48" y="465" fill="#F8F9F6" font-family="system-ui, sans-serif" font-size="24" font-weight="600">Acampamento de Jovens</text>
+</svg>

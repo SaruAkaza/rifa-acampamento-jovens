@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f8f9f6;
+  --bg-surface: #ffffff;
+  --border-subtle: #e2e8e2;
+  --ink-primary: #122620;
+  --ink-muted: #4b5d56;
+  --camp-emerald: #166534;
+  --camp-emerald-soft: #e8f5ec;
+  --campfire-amber: #b45309;
+  --campfire-amber-bg: #fef3c7;
+  --stone-slate: #475569;
+  --stone-slate-bg: #f1f5f9;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
