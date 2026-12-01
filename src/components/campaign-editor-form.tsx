@@ -3,27 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type {
-  AdminCampaignDetail,
-  CampaignImageInput,
-  CampaignStatus,
-  PixGatewayProvider,
-  PixMode,
+import {
+  slugifyText,
+  type AutomaticPixProvider,
+  type CampaignImageInput,
+  type CampaignStatus,
+  type OrganizerCampaignDetail,
+  type PixMode,
 } from "@/core/client";
 
 interface CampaignEditorFormProps {
   mode: "create" | "edit";
-  initialCampaign?: AdminCampaignDetail;
-}
-
-function slugifyTitle(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
+  initialCampaign?: OrganizerCampaignDetail;
 }
 
 function formatCentsAsInput(cents: number): string {
@@ -84,11 +75,14 @@ export function CampaignEditorForm({
   const [pixReceiverCity, setPixReceiverCity] = useState(
     initialCampaign?.pixReceiverCity ?? "",
   );
-  const [pixGatewayProvider, setPixGatewayProvider] = useState<PixGatewayProvider>(
-    initialCampaign?.pixGatewayProvider ?? "MERCADO_PAGO",
-  );
-  const [pixGatewayAccessToken, setPixGatewayAccessToken] = useState("");
-  const [pixGatewayWebhookSecret, setPixGatewayWebhookSecret] = useState("");
+  const [automaticPixProvider, setAutomaticPixProvider] =
+    useState<AutomaticPixProvider>(
+      initialCampaign?.automaticPixProvider ?? "MERCADO_PAGO",
+    );
+  const [automaticPixAccessToken, setAutomaticPixAccessToken] = useState("");
+  const [automaticPixWebhookSecret, setAutomaticPixWebhookSecret] = useState("");
+  const [clearAutomaticPixWebhookSecret, setClearAutomaticPixWebhookSecret] =
+    useState(false);
 
   const [images, setImages] = useState<CampaignImageInput[]>(
     initialCampaign?.images.map((img) => ({ url: img.url, alt: img.alt })) ?? [],
@@ -103,7 +97,7 @@ export function CampaignEditorForm({
   function handleTitleChange(nextTitle: string) {
     setTitle(nextTitle);
     if (mode === "create" && !slugTouched) {
-      setSlug(slugifyTitle(nextTitle));
+      setSlug(slugifyText(nextTitle));
     }
   }
 
@@ -228,9 +222,11 @@ export function CampaignEditorForm({
           pixKey: pixKey.trim() || null,
           pixReceiverName: pixReceiverName.trim() || null,
           pixReceiverCity: pixReceiverCity.trim() || null,
-          pixGatewayProvider: pixMode === "AUTOMATIC" ? pixGatewayProvider : null,
-          pixGatewayAccessToken: pixGatewayAccessToken.trim() || null,
-          pixGatewayWebhookSecret: pixGatewayWebhookSecret.trim() || null,
+          automaticPixProvider:
+            pixMode === "AUTOMATIC" ? automaticPixProvider : null,
+          automaticPixAccessToken: automaticPixAccessToken.trim() || null,
+          automaticPixWebhookSecret: automaticPixWebhookSecret.trim() || null,
+          clearAutomaticPixWebhookSecret,
           images,
         }),
       });
@@ -303,7 +299,7 @@ export function CampaignEditorForm({
               <button
                 type="button"
                 onClick={() => {
-                  setSlug(slugifyTitle(title));
+                  setSlug(slugifyText(title));
                   setSlugTouched(true);
                 }}
                 className="text-xs font-semibold text-[#166534] hover:underline"
@@ -625,7 +621,7 @@ export function CampaignEditorForm({
         </h2>
         <p className="mt-1 text-sm text-[#4B5D56]">
           Escolha entre Pix Estático (taxa zero e conferência manual) ou Pix Automático
-          via gateway. Credenciais nunca são expostas nas páginas públicas.
+          com baixa instantânea. Credenciais nunca são expostas nas páginas públicas.
         </p>
 
         <div className="mt-5 space-y-5">
@@ -672,10 +668,10 @@ export function CampaignEditorForm({
               />
               <div>
                 <span className="block text-sm font-semibold text-[#122620]">
-                  Pix Automático (gateway)
+                  Pix Automático (baixa instantânea)
                 </span>
                 <span className="block text-xs text-[#4B5D56]">
-                  Cobrança dinâmica com baixa automática por webhook do provedor.
+                  Cobrança dinâmica com confirmação automática por webhook.
                 </span>
               </div>
             </label>
@@ -738,45 +734,44 @@ export function CampaignEditorForm({
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label
-                  htmlFor="campaign-gateway-provider"
+                  htmlFor="campaign-automatic-pix-provider"
                   className="mb-1.5 block text-sm font-medium text-[#122620]"
                 >
-                  Provedor do gateway
+                  Provedor de Pix Automático
                 </label>
                 <select
-                  id="campaign-gateway-provider"
-                  value={pixGatewayProvider}
+                  id="campaign-automatic-pix-provider"
+                  value={automaticPixProvider}
                   onChange={(event) =>
-                    setPixGatewayProvider(event.target.value as PixGatewayProvider)
+                    setAutomaticPixProvider(event.target.value as AutomaticPixProvider)
                   }
                   className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
                 >
                   <option value="MERCADO_PAGO">Mercado Pago</option>
-                  <option value="SIMULATOR">Simulador Local</option>
                 </select>
               </div>
 
               <div>
                 <label
-                  htmlFor="campaign-gateway-token"
+                  htmlFor="campaign-automatic-pix-token"
                   className="mb-1.5 block text-sm font-medium text-[#122620]"
                 >
-                  Access Token do gateway
+                  Access Token do provedor
                 </label>
                 <input
-                  id="campaign-gateway-token"
+                  id="campaign-automatic-pix-token"
                   type="password"
                   autoComplete="new-password"
-                  value={pixGatewayAccessToken}
-                  onChange={(event) => setPixGatewayAccessToken(event.target.value)}
+                  value={automaticPixAccessToken}
+                  onChange={(event) => setAutomaticPixAccessToken(event.target.value)}
                   placeholder={
-                    initialCampaign?.hasPixGatewayAccessToken
+                    initialCampaign?.hasAutomaticPixAccessToken
                       ? "Configurado (deixe em branco para manter)"
                       : "Cole o Access Token"
                   }
                   className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
                 />
-                {initialCampaign?.hasPixGatewayAccessToken ? (
+                {initialCampaign?.hasAutomaticPixAccessToken ? (
                   <p className="mt-1 text-xs text-[#166534]">
                     Token já configurado; deixe em branco para manter o atual.
                   </p>
@@ -785,28 +780,42 @@ export function CampaignEditorForm({
 
               <div>
                 <label
-                  htmlFor="campaign-gateway-webhook-secret"
+                  htmlFor="campaign-automatic-pix-webhook-secret"
                   className="mb-1.5 block text-sm font-medium text-[#122620]"
                 >
                   Segredo do webhook (opcional)
                 </label>
                 <input
-                  id="campaign-gateway-webhook-secret"
+                  id="campaign-automatic-pix-webhook-secret"
                   type="password"
                   autoComplete="new-password"
-                  value={pixGatewayWebhookSecret}
-                  onChange={(event) => setPixGatewayWebhookSecret(event.target.value)}
+                  disabled={clearAutomaticPixWebhookSecret}
+                  value={automaticPixWebhookSecret}
+                  onChange={(event) =>
+                    setAutomaticPixWebhookSecret(event.target.value)
+                  }
                   placeholder={
-                    initialCampaign?.hasPixGatewayWebhookSecret
+                    initialCampaign?.hasAutomaticPixWebhookSecret
                       ? "Configurado (deixe em branco para manter)"
                       : "Opcional"
                   }
-                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] disabled:bg-[#F1F5F9]"
                 />
-                {initialCampaign?.hasPixGatewayWebhookSecret ? (
-                  <p className="mt-1 text-xs text-[#166534]">
-                    Segredo já configurado; deixe em branco para manter o atual.
-                  </p>
+                {initialCampaign?.hasAutomaticPixWebhookSecret ? (
+                  <label className="mt-1.5 flex items-center gap-2 text-xs text-[#4B5D56]">
+                    <input
+                      type="checkbox"
+                      checked={clearAutomaticPixWebhookSecret}
+                      onChange={(event) => {
+                        setClearAutomaticPixWebhookSecret(event.target.checked);
+                        if (event.target.checked) {
+                          setAutomaticPixWebhookSecret("");
+                        }
+                      }}
+                      className="h-3.5 w-3.5 rounded border-[#CBD5E1] accent-[#166534]"
+                    />
+                    <span>Remover segredo do webhook salvo</span>
+                  </label>
                 ) : null}
               </div>
             </div>

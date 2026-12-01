@@ -16,7 +16,7 @@ export async function GET() {
 
   try {
     const core = await getSeededCore();
-    const result = await core.listAdminCampaigns(auth.organizer.id);
+    const result = await core.listOrganizerCampaigns(auth.organizer.id);
     if (!result.ok) {
       return coreErrorResponse(result.error);
     }

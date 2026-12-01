@@ -3,7 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 export type CampaignStatus = "DRAFT" | "ACTIVE" | "CLOSED";
 export type NumberStatus = "AVAILABLE" | "RESERVED" | "PAID";
 export type PixMode = "STATIC" | "AUTOMATIC";
-export type PixGatewayProvider = "MERCADO_PAGO" | "SIMULATOR";
+export type AutomaticPixProvider = "MERCADO_PAGO";
 export type PaymentMethod = "PIX" | "CASH";
 export type OrderStatus = "RESERVED" | "PAID" | "EXPIRED" | "CANCELLED";
 
@@ -147,7 +147,7 @@ export interface CampaignImageInput {
   alt: string;
 }
 
-export interface AdminCampaignSummary {
+export interface OrganizerCampaignSummary {
   id: string;
   slug: string;
   title: string;
@@ -165,7 +165,7 @@ export interface AdminCampaignSummary {
   updatedAt: string;
 }
 
-export interface AdminCampaignDetail {
+export interface OrganizerCampaignDetail {
   id: string;
   slug: string;
   title: string;
@@ -183,9 +183,9 @@ export interface AdminCampaignDetail {
   pixKey: string | null;
   pixReceiverName: string | null;
   pixReceiverCity: string | null;
-  pixGatewayProvider: PixGatewayProvider | null;
-  hasPixGatewayAccessToken: boolean;
-  hasPixGatewayWebhookSecret: boolean;
+  automaticPixProvider: AutomaticPixProvider | null;
+  hasAutomaticPixAccessToken: boolean;
+  hasAutomaticPixWebhookSecret: boolean;
   images: PublicCampaignImage[];
   counters: CampaignCounters;
   createdAt: string;
@@ -209,14 +209,12 @@ export interface CampaignMutationInput {
   pixKey?: string | null;
   pixReceiverName?: string | null;
   pixReceiverCity?: string | null;
-  pixGatewayProvider?: PixGatewayProvider | null;
-  pixGatewayAccessToken?: string | null;
-  pixGatewayWebhookSecret?: string | null;
+  automaticPixProvider?: AutomaticPixProvider | null;
+  automaticPixAccessToken?: string | null;
+  automaticPixWebhookSecret?: string | null;
+  clearAutomaticPixWebhookSecret?: boolean;
   images: CampaignImageInput[];
 }
-
-export type CreateCampaignInput = CampaignMutationInput;
-export type UpdateCampaignInput = CampaignMutationInput;
 
 export type CoreErrorCode =
   | "CAMPAIGN_NOT_FOUND"
@@ -283,18 +281,20 @@ export interface Core {
     actorOrganizerId: string,
     input: CreateOrganizerInput,
   ): Promise<CoreResult<OrganizerAccount>>;
-  listAdminCampaigns(actorOrganizerId: string): Promise<CoreResult<AdminCampaignSummary[]>>;
-  getAdminCampaignById(
+  listOrganizerCampaigns(
+    actorOrganizerId: string,
+  ): Promise<CoreResult<OrganizerCampaignSummary[]>>;
+  getOrganizerCampaignById(
     actorOrganizerId: string,
     campaignId: string,
-  ): Promise<CoreResult<AdminCampaignDetail>>;
+  ): Promise<CoreResult<OrganizerCampaignDetail>>;
   createCampaign(
     actorOrganizerId: string,
-    input: CreateCampaignInput,
-  ): Promise<CoreResult<AdminCampaignDetail>>;
+    input: CampaignMutationInput,
+  ): Promise<CoreResult<OrganizerCampaignDetail>>;
   updateCampaign(
     actorOrganizerId: string,
     campaignId: string,
-    input: UpdateCampaignInput,
-  ): Promise<CoreResult<AdminCampaignDetail>>;
+    input: CampaignMutationInput,
+  ): Promise<CoreResult<OrganizerCampaignDetail>>;
 }

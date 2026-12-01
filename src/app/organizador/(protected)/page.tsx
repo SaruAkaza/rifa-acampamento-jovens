@@ -24,7 +24,7 @@ const STATUS_BADGE: Record<CampaignStatus, { label: string; className: string }>
 export default async function OrganizerDashboardPage() {
   const organizer = await requireAuthenticatedOrganizerPage();
   const core = await getSeededCore();
-  const result = await core.listAdminCampaigns(organizer.id);
+  const result = await core.listOrganizerCampaigns(organizer.id);
   const campaigns = result.ok ? result.data : [];
 
   return (

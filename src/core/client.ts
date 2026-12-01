@@ -1,8 +1,7 @@
-export { formatCurrencyBrl, formatNumberLabel } from "./format";
+export { formatCurrencyBrl, formatNumberLabel, slugifyText } from "./format";
 export type {
-  AdminCampaignDetail,
-  AdminCampaignSummary,
   AuthenticateOrganizerInput,
+  AutomaticPixProvider,
   CampaignCounters,
   CampaignImageInput,
   CampaignMutationInput,
@@ -10,15 +9,15 @@ export type {
   CoreError,
   CoreErrorCode,
   CoreResult,
-  CreateCampaignInput,
   CreateOrderInput,
   CreateOrganizerInput,
   ExpireReservationsResult,
   NumberStatus,
   OrderStatus,
   OrganizerAccount,
+  OrganizerCampaignDetail,
+  OrganizerCampaignSummary,
   PaymentMethod,
-  PixGatewayProvider,
   PixMode,
   PreviewSelectionInput,
   PublicCampaignDetail,
@@ -31,5 +30,4 @@ export type {
   SeedResult,
   SelectedNumberItem,
   SelectionSummary,
-  UpdateCampaignInput,
 } from "./types";

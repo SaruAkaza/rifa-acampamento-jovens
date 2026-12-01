@@ -20,7 +20,7 @@ export async function GET(
   try {
     const { id } = await context.params;
     const core = await getSeededCore();
-    const result = await core.getAdminCampaignById(auth.organizer.id, id);
+    const result = await core.getOrganizerCampaignById(auth.organizer.id, id);
     if (!result.ok) {
       return coreErrorResponse(result.error);
     }

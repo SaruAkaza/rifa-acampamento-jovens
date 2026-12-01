@@ -9,24 +9,24 @@ import { buildStaticPixBrCode } from "./pix-brcode";
 import { generatePixQrCodeDataUrl } from "./qrcode";
 import { seedInitialData as runSeedInitialData } from "./seed";
 import type {
-  AdminCampaignDetail,
-  AdminCampaignSummary,
   AuthenticateOrganizerInput,
+  AutomaticPixProvider,
   CampaignCounters,
+  CampaignMutationInput,
   CampaignStatus,
   Core,
   CoreDependencies,
   CoreError,
   CoreResult,
-  CreateCampaignInput,
   CreateOrderInput,
   CreateOrganizerInput,
   ExpireReservationsResult,
   NumberStatus,
   OrderStatus,
   OrganizerAccount,
+  OrganizerCampaignDetail,
+  OrganizerCampaignSummary,
   PaymentMethod,
-  PixGatewayProvider,
   PixMode,
   PreviewSelectionInput,
   PublicCampaignDetail,
@@ -37,9 +37,9 @@ import type {
   QuickPickResult,
   SelectedNumberItem,
   SelectionSummary,
-  UpdateCampaignInput,
 } from "./types";
 import {
+  type ValidatedCampaignData,
   validateCampaignInput,
   validateCreateOrganizerInput,
   validateOrderParticipantInput,
@@ -66,7 +66,14 @@ const PUBLIC_ORDER_INCLUDE = {
   },
 } as const;
 
-const ADMIN_CAMPAIGN_INCLUDE = {
+const ORGANIZER_PUBLIC_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  createdAt: true,
+} as const;
+
+const ORGANIZER_CAMPAIGN_INCLUDE = {
   images: {
     orderBy: { sortOrder: "asc" },
   },
@@ -101,8 +108,8 @@ function toPixMode(rawPixMode: string): PixMode {
   return rawPixMode === "AUTOMATIC" ? "AUTOMATIC" : "STATIC";
 }
 
-function toPixGatewayProvider(rawProvider: string | null): PixGatewayProvider | null {
-  if (rawProvider === "MERCADO_PAGO" || rawProvider === "SIMULATOR") {
+function toAutomaticPixProvider(rawProvider: string | null): AutomaticPixProvider | null {
+  if (rawProvider === "MERCADO_PAGO") {
     return rawProvider;
   }
   return null;
@@ -133,7 +140,7 @@ function formatOrganizerAccount(organizer: {
   };
 }
 
-function formatAdminCampaignSummary(campaign: {
+function formatOrganizerCampaignSummary(campaign: {
   id: string;
   slug: string;
   title: string;
@@ -149,7 +156,7 @@ function formatAdminCampaignSummary(campaign: {
   updatedAt: Date;
   images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
   allocations: Array<{ order: { status: string } }>;
-}): AdminCampaignSummary {
+}): OrganizerCampaignSummary {
   const firstImage = campaign.images[0] ?? null;
   return {
     id: campaign.id,
@@ -177,7 +184,7 @@ function formatAdminCampaignSummary(campaign: {
   };
 }
 
-function formatAdminCampaignDetail(campaign: {
+function formatOrganizerCampaignDetail(campaign: {
   id: string;
   slug: string;
   title: string;
@@ -195,14 +202,14 @@ function formatAdminCampaignDetail(campaign: {
   pixKey: string | null;
   pixReceiverName: string | null;
   pixReceiverCity: string | null;
-  pixGatewayProvider: string | null;
-  pixGatewayAccessToken: string | null;
-  pixGatewayWebhookSecret: string | null;
+  automaticPixProvider: string | null;
+  automaticPixAccessToken: string | null;
+  automaticPixWebhookSecret: string | null;
   createdAt: Date;
   updatedAt: Date;
   images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
   allocations: Array<{ order: { status: string } }>;
-}): AdminCampaignDetail {
+}): OrganizerCampaignDetail {
   return {
     id: campaign.id,
     slug: campaign.slug,
@@ -221,9 +228,9 @@ function formatAdminCampaignDetail(campaign: {
     pixKey: campaign.pixKey,
     pixReceiverName: campaign.pixReceiverName,
     pixReceiverCity: campaign.pixReceiverCity,
-    pixGatewayProvider: toPixGatewayProvider(campaign.pixGatewayProvider),
-    hasPixGatewayAccessToken: Boolean(campaign.pixGatewayAccessToken),
-    hasPixGatewayWebhookSecret: Boolean(campaign.pixGatewayWebhookSecret),
+    automaticPixProvider: toAutomaticPixProvider(campaign.automaticPixProvider),
+    hasAutomaticPixAccessToken: Boolean(campaign.automaticPixAccessToken),
+    hasAutomaticPixWebhookSecret: Boolean(campaign.automaticPixWebhookSecret),
     images: campaign.images.map((img) => ({
       id: img.id,
       url: img.url,
@@ -233,6 +240,46 @@ function formatAdminCampaignDetail(campaign: {
     counters: buildCounters(campaign.totalNumbers, campaign.allocations),
     createdAt: campaign.createdAt.toISOString(),
     updatedAt: campaign.updatedAt.toISOString(),
+  };
+}
+
+function buildCampaignPersistenceData(
+  data: ValidatedCampaignData,
+  existingCredentials?: {
+    automaticPixAccessToken: string | null;
+    automaticPixWebhookSecret: string | null;
+  },
+) {
+  const isAutomatic = data.pixMode === "AUTOMATIC";
+  const automaticPixAccessToken = isAutomatic
+    ? data.automaticPixAccessToken ?? existingCredentials?.automaticPixAccessToken ?? null
+    : null;
+  const automaticPixWebhookSecret = !isAutomatic
+    ? null
+    : data.clearAutomaticPixWebhookSecret
+      ? null
+      : data.automaticPixWebhookSecret ?? existingCredentials?.automaticPixWebhookSecret ?? null;
+
+  return {
+    title: data.title,
+    slug: data.slug,
+    subtitle: data.subtitle,
+    description: data.description,
+    prizeDescription: data.prizeDescription,
+    drawRule: data.drawRule,
+    status: data.status,
+    totalNumbers: data.totalNumbers,
+    unitPriceCents: data.unitPriceCents,
+    maxNumbersPerOrder: data.maxNumbersPerOrder,
+    reservationExpirationMinutes: data.reservationExpirationMinutes,
+    pixMode: data.pixMode,
+    acceptsCash: data.acceptsCash,
+    pixKey: data.pixKey,
+    pixReceiverName: data.pixReceiverName,
+    pixReceiverCity: data.pixReceiverCity,
+    automaticPixProvider: isAutomatic ? data.automaticPixProvider : null,
+    automaticPixAccessToken,
+    automaticPixWebhookSecret,
   };
 }
 
@@ -467,35 +514,34 @@ export function createCore(deps: CoreDependencies): Core {
   const random = deps.random ?? Math.random;
   const clock = deps.clock ?? (() => new Date());
 
-  async function requireActorOrganizer(
-    actorOrganizerId: string,
-  ): Promise<CoreResult<OrganizerAccount>> {
-    const normalizedId = typeof actorOrganizerId === "string" ? actorOrganizerId.trim() : "";
+  async function findOrganizerAccountById(
+    organizerId: string,
+  ): Promise<OrganizerAccount | null> {
+    const normalizedId = typeof organizerId === "string" ? organizerId.trim() : "";
     if (!normalizedId) {
-      return fail({
-        code: "UNAUTHORIZED",
-        message: "Sessão de Organizador necessária para esta operação.",
-      });
+      return null;
     }
 
     const organizer = await prisma.organizer.findUnique({
       where: { id: normalizedId },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        createdAt: true,
-      },
+      select: ORGANIZER_PUBLIC_SELECT,
     });
 
+    return organizer ? formatOrganizerAccount(organizer) : null;
+  }
+
+  async function requireActorOrganizer(
+    actorOrganizerId: string,
+  ): Promise<CoreResult<OrganizerAccount>> {
+    const organizer = await findOrganizerAccountById(actorOrganizerId);
     if (!organizer) {
       return fail({
         code: "UNAUTHORIZED",
-        message: "Sessão de Organizador inválida ou expirada.",
+        message: "Sessão de Organizador necessária ou expirada.",
       });
     }
 
-    return { ok: true, data: formatOrganizerAccount(organizer) };
+    return { ok: true, data: organizer };
   }
 
   async function findActiveCampaignForSelection(slug: string) {
@@ -1105,22 +1151,7 @@ export function createCore(deps: CoreDependencies): Core {
     },
 
     async getOrganizerById(organizerId: string): Promise<OrganizerAccount | null> {
-      const normalizedId = typeof organizerId === "string" ? organizerId.trim() : "";
-      if (!normalizedId) {
-        return null;
-      }
-
-      const organizer = await prisma.organizer.findUnique({
-        where: { id: normalizedId },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          createdAt: true,
-        },
-      });
-
-      return organizer ? formatOrganizerAccount(organizer) : null;
+      return findOrganizerAccountById(organizerId);
     },
 
     async listOrganizers(
@@ -1133,12 +1164,7 @@ export function createCore(deps: CoreDependencies): Core {
 
       const organizers = await prisma.organizer.findMany({
         orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          createdAt: true,
-        },
+        select: ORGANIZER_PUBLIC_SELECT,
       });
 
       return {
@@ -1179,12 +1205,7 @@ export function createCore(deps: CoreDependencies): Core {
             email: validated.data.email,
             passwordHash: hashPassword(validated.data.password),
           },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            createdAt: true,
-          },
+          select: ORGANIZER_PUBLIC_SELECT,
         });
 
         return {
@@ -1202,9 +1223,9 @@ export function createCore(deps: CoreDependencies): Core {
       }
     },
 
-    async listAdminCampaigns(
+    async listOrganizerCampaigns(
       actorOrganizerId: string,
-    ): Promise<CoreResult<AdminCampaignSummary[]>> {
+    ): Promise<CoreResult<OrganizerCampaignSummary[]>> {
       const actorResult = await requireActorOrganizer(actorOrganizerId);
       if (!actorResult.ok) {
         return actorResult;
@@ -1214,19 +1235,19 @@ export function createCore(deps: CoreDependencies): Core {
 
       const campaigns = await prisma.campaign.findMany({
         orderBy: { createdAt: "desc" },
-        include: ADMIN_CAMPAIGN_INCLUDE,
+        include: ORGANIZER_CAMPAIGN_INCLUDE,
       });
 
       return {
         ok: true,
-        data: campaigns.map(formatAdminCampaignSummary),
+        data: campaigns.map(formatOrganizerCampaignSummary),
       };
     },
 
-    async getAdminCampaignById(
+    async getOrganizerCampaignById(
       actorOrganizerId: string,
       campaignId: string,
-    ): Promise<CoreResult<AdminCampaignDetail>> {
+    ): Promise<CoreResult<OrganizerCampaignDetail>> {
       const actorResult = await requireActorOrganizer(actorOrganizerId);
       if (!actorResult.ok) {
         return actorResult;
@@ -1236,7 +1257,7 @@ export function createCore(deps: CoreDependencies): Core {
 
       const campaign = await prisma.campaign.findUnique({
         where: { id: campaignId },
-        include: ADMIN_CAMPAIGN_INCLUDE,
+        include: ORGANIZER_CAMPAIGN_INCLUDE,
       });
 
       if (!campaign) {
@@ -1248,14 +1269,14 @@ export function createCore(deps: CoreDependencies): Core {
 
       return {
         ok: true,
-        data: formatAdminCampaignDetail(campaign),
+        data: formatOrganizerCampaignDetail(campaign),
       };
     },
 
     async createCampaign(
       actorOrganizerId: string,
-      input: CreateCampaignInput,
-    ): Promise<CoreResult<AdminCampaignDetail>> {
+      input: CampaignMutationInput,
+    ): Promise<CoreResult<OrganizerCampaignDetail>> {
       const actorResult = await requireActorOrganizer(actorOrganizerId);
       if (!actorResult.ok) {
         return actorResult;
@@ -1281,25 +1302,7 @@ export function createCore(deps: CoreDependencies): Core {
       try {
         const created = await prisma.campaign.create({
           data: {
-            title: data.title,
-            slug: data.slug,
-            subtitle: data.subtitle,
-            description: data.description,
-            prizeDescription: data.prizeDescription,
-            drawRule: data.drawRule,
-            status: data.status,
-            totalNumbers: data.totalNumbers,
-            unitPriceCents: data.unitPriceCents,
-            maxNumbersPerOrder: data.maxNumbersPerOrder,
-            reservationExpirationMinutes: data.reservationExpirationMinutes,
-            pixMode: data.pixMode,
-            acceptsCash: data.acceptsCash,
-            pixKey: data.pixKey,
-            pixReceiverName: data.pixReceiverName,
-            pixReceiverCity: data.pixReceiverCity,
-            pixGatewayProvider: data.pixGatewayProvider,
-            pixGatewayAccessToken: data.pixGatewayAccessToken,
-            pixGatewayWebhookSecret: data.pixGatewayWebhookSecret,
+            ...buildCampaignPersistenceData(data),
             images: {
               create: data.images.map((image, sortOrder) => ({
                 url: image.url,
@@ -1308,12 +1311,12 @@ export function createCore(deps: CoreDependencies): Core {
               })),
             },
           },
-          include: ADMIN_CAMPAIGN_INCLUDE,
+          include: ORGANIZER_CAMPAIGN_INCLUDE,
         });
 
         return {
           ok: true,
-          data: formatAdminCampaignDetail(created),
+          data: formatOrganizerCampaignDetail(created),
         };
       } catch (error) {
         if (isUniqueConstraintViolation(error)) {
@@ -1329,8 +1332,8 @@ export function createCore(deps: CoreDependencies): Core {
     async updateCampaign(
       actorOrganizerId: string,
       campaignId: string,
-      input: UpdateCampaignInput,
-    ): Promise<CoreResult<AdminCampaignDetail>> {
+      input: CampaignMutationInput,
+    ): Promise<CoreResult<OrganizerCampaignDetail>> {
       const actorResult = await requireActorOrganizer(actorOrganizerId);
       if (!actorResult.ok) {
         return actorResult;
@@ -1345,23 +1348,23 @@ export function createCore(deps: CoreDependencies): Core {
             select: {
               id: true,
               totalNumbers: true,
-              pixGatewayAccessToken: true,
-              pixGatewayWebhookSecret: true,
+              automaticPixAccessToken: true,
+              automaticPixWebhookSecret: true,
             },
           });
 
           if (!existing) {
-            return fail<AdminCampaignDetail>({
+            return fail<OrganizerCampaignDetail>({
               code: "CAMPAIGN_NOT_FOUND",
               message: "Campanha não encontrada.",
             });
           }
 
           const validated = validateCampaignInput(input, {
-            existingHasAccessToken: Boolean(existing.pixGatewayAccessToken),
+            existingHasAccessToken: Boolean(existing.automaticPixAccessToken),
           });
           if (!validated.ok) {
-            return fail<AdminCampaignDetail>(validated.error);
+            return fail<OrganizerCampaignDetail>(validated.error);
           }
           const data = validated.data;
 
@@ -1373,7 +1376,7 @@ export function createCore(deps: CoreDependencies): Core {
             select: { id: true },
           });
           if (slugConflict) {
-            return fail<AdminCampaignDetail>({
+            return fail<OrganizerCampaignDetail>({
               code: "CAMPAIGN_SLUG_EXISTS",
               message: "Já existe outra Campanha utilizando este slug na URL.",
             });
@@ -1392,7 +1395,7 @@ export function createCore(deps: CoreDependencies): Core {
           const maxOccupiedNumber = occupiedAggregate._max.number;
           if (maxOccupiedNumber !== null && data.totalNumbers < maxOccupiedNumber) {
             const formattedMax = formatNumberLabel(maxOccupiedNumber, existing.totalNumbers);
-            return fail<AdminCampaignDetail>({
+            return fail<OrganizerCampaignDetail>({
               code: "INVALID_TOTAL_NUMBERS_REDUCTION",
               message: `Não é possível reduzir para ${data.totalNumbers} Números porque já existe Número reservado ou pago acima desse limite (maior Número ocupado: ${formattedMax}).`,
             });
@@ -1401,27 +1404,10 @@ export function createCore(deps: CoreDependencies): Core {
           const updated = await tx.campaign.update({
             where: { id: campaignId },
             data: {
-              title: data.title,
-              slug: data.slug,
-              subtitle: data.subtitle,
-              description: data.description,
-              prizeDescription: data.prizeDescription,
-              drawRule: data.drawRule,
-              status: data.status,
-              totalNumbers: data.totalNumbers,
-              unitPriceCents: data.unitPriceCents,
-              maxNumbersPerOrder: data.maxNumbersPerOrder,
-              reservationExpirationMinutes: data.reservationExpirationMinutes,
-              pixMode: data.pixMode,
-              acceptsCash: data.acceptsCash,
-              pixKey: data.pixKey,
-              pixReceiverName: data.pixReceiverName,
-              pixReceiverCity: data.pixReceiverCity,
-              pixGatewayProvider: data.pixGatewayProvider,
-              pixGatewayAccessToken:
-                data.pixGatewayAccessToken ?? existing.pixGatewayAccessToken,
-              pixGatewayWebhookSecret:
-                data.pixGatewayWebhookSecret ?? existing.pixGatewayWebhookSecret,
+              ...buildCampaignPersistenceData(data, {
+                automaticPixAccessToken: existing.automaticPixAccessToken,
+                automaticPixWebhookSecret: existing.automaticPixWebhookSecret,
+              }),
               images: {
                 deleteMany: {},
                 create: data.images.map((image, sortOrder) => ({
@@ -1431,12 +1417,12 @@ export function createCore(deps: CoreDependencies): Core {
                 })),
               },
             },
-            include: ADMIN_CAMPAIGN_INCLUDE,
+            include: ORGANIZER_CAMPAIGN_INCLUDE,
           });
 
           return {
             ok: true as const,
-            data: formatAdminCampaignDetail(updated),
+            data: formatOrganizerCampaignDetail(updated),
           };
         });
       } catch (error) {

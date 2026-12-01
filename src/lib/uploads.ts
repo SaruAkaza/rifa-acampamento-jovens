@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { slugifyText } from "@/core/client";
 
 const UPLOADS_DIR = path.join(process.cwd(), "data", "uploads");
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -32,14 +33,7 @@ export class UploadValidationError extends Error {
 
 function sanitizeBaseName(originalName: string): string {
   const withoutExt = originalName.replace(/\.[^.]+$/, "");
-  const slug = withoutExt
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
-  return slug || "imagem";
+  return slugifyText(withoutExt, 32) || "imagem";
 }
 
 export async function saveUploadedCampaignImage(

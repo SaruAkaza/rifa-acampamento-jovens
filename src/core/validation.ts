@@ -1,10 +1,10 @@
 import type {
+  AutomaticPixProvider,
   CampaignImageInput,
   CampaignMutationInput,
   CampaignStatus,
   CoreError,
   PaymentMethod,
-  PixGatewayProvider,
   PixMode,
 } from "./types";
 
@@ -255,9 +255,10 @@ export interface ValidatedCampaignData {
   pixKey: string | null;
   pixReceiverName: string | null;
   pixReceiverCity: string | null;
-  pixGatewayProvider: PixGatewayProvider | null;
-  pixGatewayAccessToken: string | null;
-  pixGatewayWebhookSecret: string | null;
+  automaticPixProvider: AutomaticPixProvider | null;
+  automaticPixAccessToken: string | null;
+  automaticPixWebhookSecret: string | null;
+  clearAutomaticPixWebhookSecret: boolean;
   images: CampaignImageInput[];
 }
 
@@ -397,13 +398,14 @@ export function validateCampaignInput(
   const pixKey = normalizeOptionalText(input.pixKey);
   const pixReceiverName = normalizeOptionalText(input.pixReceiverName);
   const pixReceiverCity = normalizeOptionalText(input.pixReceiverCity);
-  const pixGatewayAccessToken = normalizeOptionalText(input.pixGatewayAccessToken);
-  const pixGatewayWebhookSecret = normalizeOptionalText(input.pixGatewayWebhookSecret);
+  const automaticPixAccessToken = normalizeOptionalText(input.automaticPixAccessToken);
+  const automaticPixWebhookSecret = normalizeOptionalText(input.automaticPixWebhookSecret);
+  const clearAutomaticPixWebhookSecret = Boolean(input.clearAutomaticPixWebhookSecret);
 
-  let pixGatewayProvider: PixGatewayProvider | null = null;
+  let automaticPixProvider: AutomaticPixProvider | null = null;
   if (input.pixMode === "AUTOMATIC") {
-    const rawProvider = input.pixGatewayProvider ?? "MERCADO_PAGO";
-    if (rawProvider !== "MERCADO_PAGO" && rawProvider !== "SIMULATOR") {
+    const rawProvider = input.automaticPixProvider ?? "MERCADO_PAGO";
+    if (rawProvider !== "MERCADO_PAGO") {
       return {
         ok: false,
         error: {
@@ -412,9 +414,7 @@ export function validateCampaignInput(
         },
       };
     }
-    pixGatewayProvider = rawProvider;
-  } else if (input.pixGatewayProvider === "MERCADO_PAGO" || input.pixGatewayProvider === "SIMULATOR") {
-    pixGatewayProvider = input.pixGatewayProvider;
+    automaticPixProvider = rawProvider;
   }
 
   if (input.status === "ACTIVE") {
@@ -431,7 +431,7 @@ export function validateCampaignInput(
 
     if (
       input.pixMode === "AUTOMATIC" &&
-      !pixGatewayAccessToken &&
+      !automaticPixAccessToken &&
       !options?.existingHasAccessToken
     ) {
       return {
@@ -439,7 +439,7 @@ export function validateCampaignInput(
         error: {
           code: "INVALID_PIX_CONFIG",
           message:
-            "Para ativar a Campanha em Pix Automático, informe o token de acesso do gateway.",
+            "Para ativar a Campanha em Pix Automático, informe o token de acesso do provedor.",
         },
       };
     }
@@ -464,9 +464,14 @@ export function validateCampaignInput(
       pixKey,
       pixReceiverName,
       pixReceiverCity,
-      pixGatewayProvider,
-      pixGatewayAccessToken,
-      pixGatewayWebhookSecret,
+      automaticPixProvider,
+      automaticPixAccessToken:
+        input.pixMode === "AUTOMATIC" ? automaticPixAccessToken : null,
+      automaticPixWebhookSecret:
+        input.pixMode === "AUTOMATIC" && !clearAutomaticPixWebhookSecret
+          ? automaticPixWebhookSecret
+          : null,
+      clearAutomaticPixWebhookSecret,
       images: validatedImages,
     },
   };

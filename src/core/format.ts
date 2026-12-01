@@ -15,3 +15,16 @@ export function formatCurrencyBrl(cents: number): string {
     currency: "BRL",
   }).format(cents / 100);
 }
+
+/**
+ * Converte um texto livre em identificador URL-amigável (slug).
+ */
+export function slugifyText(raw: string, maxLength = 80): string {
+  return raw
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, maxLength);
+}

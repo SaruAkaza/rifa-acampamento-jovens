@@ -156,6 +156,39 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
     }
     const actorId = login.data.id;
 
+    const unauthList = await core.listOrganizerCampaigns("nao-existe");
+    expect(unauthList.ok).toBe(false);
+    if (!unauthList.ok) {
+      expect(unauthList.error.code).toBe("UNAUTHORIZED");
+    }
+
+    const unauthGet = await core.getOrganizerCampaignById("nao-existe", "qualquer");
+    expect(unauthGet.ok).toBe(false);
+    if (!unauthGet.ok) {
+      expect(unauthGet.error.code).toBe("UNAUTHORIZED");
+    }
+
+    const unauthUpdate = await core.updateCampaign("nao-existe", "qualquer", {
+      title: "Retiro de Casais",
+      slug: "retiro-de-casais",
+      subtitle: "Subtítulo",
+      description: "Descrição",
+      prizeDescription: "Prêmio",
+      drawRule: "Regra",
+      status: "DRAFT",
+      totalNumbers: 100,
+      unitPriceCents: 2500,
+      maxNumbersPerOrder: 10,
+      reservationExpirationMinutes: 30,
+      pixMode: "STATIC",
+      acceptsCash: true,
+      images: [],
+    });
+    expect(unauthUpdate.ok).toBe(false);
+    if (!unauthUpdate.ok) {
+      expect(unauthUpdate.error.code).toBe("UNAUTHORIZED");
+    }
+
     const unauthCreate = await core.createCampaign("nao-existe", {
       title: "Retiro de Casais",
       slug: "retiro-de-casais",
@@ -212,8 +245,8 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
       reservationExpirationMinutes: 30,
       pixMode: "AUTOMATIC",
       acceptsCash: false,
-      pixGatewayProvider: "MERCADO_PAGO",
-      pixGatewayAccessToken: "",
+      automaticPixProvider: "MERCADO_PAGO",
+      automaticPixAccessToken: "",
       images: [],
     });
     expect(activeMissingPix.ok).toBe(false);
@@ -224,7 +257,7 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
     const createdAuto = await core.createCampaign(actorId, {
       title: "Reforma do Templo",
       slug: "reforma-do-templo",
-      subtitle: "Ação para pintura e acústica",
+      subtitle: "Campanha para pintura e acústica",
       description: "Campanha em modo rascunho com Pix Automático",
       prizeDescription: "Bicicleta Aro 29",
       drawRule: "Loteria Federal",
@@ -235,9 +268,9 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
       reservationExpirationMinutes: 45,
       pixMode: "AUTOMATIC",
       acceptsCash: false,
-      pixGatewayProvider: "MERCADO_PAGO",
-      pixGatewayAccessToken: "APP_USR-SECRET-TOKEN-123",
-      pixGatewayWebhookSecret: "WEBHOOK-SECRET-999",
+      automaticPixProvider: "MERCADO_PAGO",
+      automaticPixAccessToken: "APP_USR-SECRET-TOKEN-123",
+      automaticPixWebhookSecret: "WEBHOOK-SECRET-999",
       images: [
         { url: "/api/uploads/foto-1.png", alt: "Foto local" },
         { url: "https://cdn.igreja.org/premio.jpg", alt: "Foto externa" },
@@ -248,10 +281,10 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
       return;
     }
 
-    expect(createdAuto.data.hasPixGatewayAccessToken).toBe(true);
-    expect(createdAuto.data.hasPixGatewayWebhookSecret).toBe(true);
-    expect("pixGatewayAccessToken" in createdAuto.data).toBe(false);
-    expect("pixGatewayWebhookSecret" in createdAuto.data).toBe(false);
+    expect(createdAuto.data.hasAutomaticPixAccessToken).toBe(true);
+    expect(createdAuto.data.hasAutomaticPixWebhookSecret).toBe(true);
+    expect("automaticPixAccessToken" in createdAuto.data).toBe(false);
+    expect("automaticPixWebhookSecret" in createdAuto.data).toBe(false);
     expect(createdAuto.data.images).toHaveLength(2);
     expect(createdAuto.data.images[0].url).toBe("/api/uploads/foto-1.png");
 
@@ -261,11 +294,11 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
       "acampamento-de-jovens",
     ]);
 
-    // Ativa a Campanha sem reenviar o token (deve preservar o token existente)
+    // Ativa a Campanha sem reenviar o token (deve preservar o token existente) e remove segredo do webhook
     const activated = await core.updateCampaign(actorId, createdAuto.data.id, {
       title: "Reforma do Templo",
       slug: "reforma-do-templo",
-      subtitle: "Ação para pintura e acústica",
+      subtitle: "Campanha para pintura e acústica",
       description: "Campanha agora ativa",
       prizeDescription: "Bicicleta Aro 29",
       drawRule: "Loteria Federal",
@@ -276,27 +309,55 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
       reservationExpirationMinutes: 45,
       pixMode: "AUTOMATIC",
       acceptsCash: false,
-      pixGatewayProvider: "MERCADO_PAGO",
+      automaticPixProvider: "MERCADO_PAGO",
+      clearAutomaticPixWebhookSecret: true,
       images: [{ url: "/api/uploads/foto-1.png", alt: "Foto local atualizada" }],
     });
     expect(activated.ok).toBe(true);
     if (activated.ok) {
       expect(activated.data.status).toBe("ACTIVE");
-      expect(activated.data.hasPixGatewayAccessToken).toBe(true);
-      expect(activated.data.hasPixGatewayWebhookSecret).toBe(true);
+      expect(activated.data.hasAutomaticPixAccessToken).toBe(true);
+      expect(activated.data.hasAutomaticPixWebhookSecret).toBe(false);
       expect(activated.data.images).toHaveLength(1);
+    }
+
+    // Alterna para Pix Estático: deve limpar credenciais anteriores do Pix Automático
+    const switchedToStatic = await core.updateCampaign(actorId, createdAuto.data.id, {
+      title: "Reforma do Templo",
+      slug: "reforma-do-templo",
+      subtitle: "Campanha para pintura e acústica",
+      description: "Campanha agora ativa em Pix Estático",
+      prizeDescription: "Bicicleta Aro 29",
+      drawRule: "Loteria Federal",
+      status: "ACTIVE",
+      totalNumbers: 200,
+      unitPriceCents: 3000,
+      maxNumbersPerOrder: 20,
+      reservationExpirationMinutes: 45,
+      pixMode: "STATIC",
+      acceptsCash: true,
+      pixKey: "reforma@igreja.local",
+      pixReceiverName: "Igreja Local",
+      pixReceiverCity: "SAO PAULO",
+      images: [{ url: "/api/uploads/foto-1.png", alt: "Foto local atualizada" }],
+    });
+    expect(switchedToStatic.ok).toBe(true);
+    if (switchedToStatic.ok) {
+      expect(switchedToStatic.data.pixMode).toBe("STATIC");
+      expect(switchedToStatic.data.hasAutomaticPixAccessToken).toBe(false);
+      expect(switchedToStatic.data.hasAutomaticPixWebhookSecret).toBe(false);
     }
 
     // Vitrine pública agora exibe a nova Campanha, sem vazar credenciais
     const publicDetail = await core.getPublicCampaignBySlug("reforma-do-templo");
     expect(publicDetail).not.toBeNull();
     if (publicDetail) {
-      expect(publicDetail.pixMode).toBe("AUTOMATIC");
-      expect(publicDetail.acceptsCash).toBe(false);
+      expect(publicDetail.pixMode).toBe("STATIC");
+      expect(publicDetail.acceptsCash).toBe(true);
       expect(publicDetail.images[0].url).toBe("/api/uploads/foto-1.png");
       expect("pixKey" in publicDetail).toBe(false);
-      expect("pixGatewayAccessToken" in publicDetail).toBe(false);
-      expect("pixGatewayWebhookSecret" in publicDetail).toBe(false);
+      expect("automaticPixAccessToken" in publicDetail).toBe(false);
+      expect("automaticPixWebhookSecret" in publicDetail).toBe(false);
     }
 
     // Slug duplicado bloqueado
@@ -321,18 +382,18 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
       expect(duplicateSlug.error.code).toBe("CAMPAIGN_SLUG_EXISTS");
     }
 
-    // Painel administrativo lista todas as Campanhas (inclusive DRAFT/CLOSED)
-    const adminList = await core.listAdminCampaigns(actorId);
-    expect(adminList.ok).toBe(true);
-    if (adminList.ok) {
-      expect(adminList.data.map((c) => c.slug)).toContain("reforma-do-templo");
-      expect(adminList.data.map((c) => c.slug)).toContain("acampamento-de-jovens");
+    // Painel do Organizador lista todas as Campanhas (inclusive DRAFT/CLOSED)
+    const organizerList = await core.listOrganizerCampaigns(actorId);
+    expect(organizerList.ok).toBe(true);
+    if (organizerList.ok) {
+      expect(organizerList.data.map((c) => c.slug)).toContain("reforma-do-templo");
+      expect(organizerList.data.map((c) => c.slug)).toContain("acampamento-de-jovens");
     }
   });
 
   it("bloqueia redução da quantidade total de Números quando há Números reservados ou pagos acima do novo limite, mas libera após expiração", async () => {
     let now = new Date("2026-12-01T12:00:00.000Z");
-    const { core } = await setupCoreTest({ clock: () => now });
+    const { core, db } = await setupCoreTest({ clock: () => now });
     await core.seedInitialData();
 
     const login = await core.authenticateOrganizer({
@@ -452,6 +513,50 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
     if (afterExpiration.ok) {
       expect(afterExpiration.data.totalNumbers).toBe(80);
       expect(afterExpiration.data.status).toBe("CLOSED");
+    }
+
+    // Se houver um Número com status PAID (ex.: 075), não pode reduzir abaixo de 75 mesmo após tempo avançar
+    await db.prisma.order.create({
+      data: {
+        publicCode: "PEDPAID1",
+        campaignId: created.data.id,
+        participantName: "Ana Paula",
+        participantWhatsapp: "11988887777",
+        paymentMethod: "PIX",
+        totalCents: 1500,
+        status: "PAID",
+        requestedNumbersJson: "[75]",
+        expiresAt: now,
+        paidAt: now,
+        allocations: {
+          create: [{ campaignId: created.data.id, number: 75 }],
+        },
+      },
+    });
+
+    const blockedByPaid = await core.updateCampaign(actorId, created.data.id, {
+      title: "Campanha Missões",
+      slug: "campanha-missoes",
+      subtitle: "Missões urbanas",
+      description: "Descrição missões",
+      prizeDescription: "Kit Churrasco",
+      drawRule: "Loteria Federal",
+      status: "CLOSED",
+      totalNumbers: 70,
+      unitPriceCents: 1500,
+      maxNumbersPerOrder: 20,
+      reservationExpirationMinutes: 30,
+      pixMode: "STATIC",
+      acceptsCash: true,
+      pixKey: "missoes@igreja.local",
+      pixReceiverName: "Igreja Local",
+      pixReceiverCity: "SAO PAULO",
+      images: [],
+    });
+    expect(blockedByPaid.ok).toBe(false);
+    if (!blockedByPaid.ok) {
+      expect(blockedByPaid.error.code).toBe("INVALID_TOTAL_NUMBERS_REDUCTION");
+      expect(blockedByPaid.error.message).toContain("75");
     }
   });
 });

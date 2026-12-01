@@ -14,7 +14,7 @@ export default async function EditCampaignPage({
   const { id } = await params;
 
   const core = await getSeededCore();
-  const result = await core.getAdminCampaignById(organizer.id, id);
+  const result = await core.getOrganizerCampaignById(organizer.id, id);
 
   if (!result.ok) {
     notFound();

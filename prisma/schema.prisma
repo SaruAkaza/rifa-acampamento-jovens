@@ -34,9 +34,9 @@ model Campaign {
   pixKey                       String?
   pixReceiverName              String?
   pixReceiverCity              String?
-  pixGatewayProvider           String?
-  pixGatewayAccessToken        String?
-  pixGatewayWebhookSecret      String?
+  automaticPixProvider         String?
+  automaticPixAccessToken      String?
+  automaticPixWebhookSecret    String?
   createdAt                    DateTime           @default(now())
   updatedAt                    DateTime           @updatedAt
   images                       CampaignImage[]

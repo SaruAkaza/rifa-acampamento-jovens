@@ -1,8 +1,8 @@
 import type {
+  AutomaticPixProvider,
   CampaignImageInput,
   CampaignMutationInput,
   CampaignStatus,
-  PixGatewayProvider,
   PixMode,
 } from "@/core/client";
 
@@ -50,11 +50,12 @@ export function parseCampaignMutationBody(raw: unknown): CampaignMutationInput |
     pixKey: asOptionalString(body.pixKey),
     pixReceiverName: asOptionalString(body.pixReceiverName),
     pixReceiverCity: asOptionalString(body.pixReceiverCity),
-    pixGatewayProvider: asOptionalString(
-      body.pixGatewayProvider,
-    ) as PixGatewayProvider | null,
-    pixGatewayAccessToken: asOptionalString(body.pixGatewayAccessToken),
-    pixGatewayWebhookSecret: asOptionalString(body.pixGatewayWebhookSecret),
+    automaticPixProvider: asOptionalString(
+      body.automaticPixProvider,
+    ) as AutomaticPixProvider | null,
+    automaticPixAccessToken: asOptionalString(body.automaticPixAccessToken),
+    automaticPixWebhookSecret: asOptionalString(body.automaticPixWebhookSecret),
+    clearAutomaticPixWebhookSecret: Boolean(body.clearAutomaticPixWebhookSecret),
     images,
   };
 }
