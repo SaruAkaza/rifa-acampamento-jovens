@@ -850,7 +850,10 @@ export function createCore(deps: CoreDependencies): Core {
           };
         });
       } catch (error) {
-        if (isRetryableConcurrencyError(error) && attempt < MAX_TRANSACTION_ATTEMPTS - 1) {
+        if (
+          (isRetryableConcurrencyError(error) || isUniqueConstraintViolation(error)) &&
+          attempt < MAX_TRANSACTION_ATTEMPTS - 1
+        ) {
           continue;
         }
         throw error;
@@ -881,24 +884,35 @@ export function createCore(deps: CoreDependencies): Core {
     }
   }
 
-  async function confirmOrderPayment(
-    publicCode: string,
-  ): Promise<CoreResult<{ order: PublicOrderDetail; newlyPaid: boolean }>> {
-    const result = await confirmOrderPaymentInDb({ publicCode });
+  async function confirmAndNotifyOrderPayment(
+    locator: { publicCode: string } | { id: string },
+    options?: { confirmedByOrganizerId?: string },
+  ): Promise<CoreResult<PaymentConfirmation>> {
+    const result = await confirmOrderPaymentInDb(locator, options);
     if (!result.ok) {
       return result;
     }
     if (result.data.newlyPaid) {
       await notifyReceiptByEmail(result.data.order, result.data.participantEmail);
     }
+    return result;
+  }
+
+  async function confirmOrderPayment(
+    publicCode: string,
+  ): Promise<CoreResult<{ order: PublicOrderDetail; newlyPaid: boolean }>> {
+    const result = await confirmAndNotifyOrderPayment({ publicCode });
+    if (!result.ok) {
+      return result;
+    }
     return { ok: true, data: { order: result.data.order, newlyPaid: result.data.newlyPaid } };
   }
 
-  async function updatePaidOrderWhatsappStatus(
+  async function setOrderWhatsappStatus(
     actorOrganizerId: string,
     orderId: string,
     status: WhatsappDeliveryStatus,
-    receiptBaseUrl?: string,
+    options?: { receiptBaseUrl?: string },
   ): Promise<CoreResult<OrganizerOrderItem>> {
     const actorResult = await requireActorOrganizer(actorOrganizerId);
     if (!actorResult.ok) {
@@ -947,7 +961,7 @@ export function createCore(deps: CoreDependencies): Core {
 
     return {
       ok: true,
-      data: formatOrganizerOrder(updated, receiptBaseUrl),
+      data: formatOrganizerOrder(updated, options?.receiptBaseUrl),
     };
   }
 
@@ -2205,16 +2219,12 @@ export function createCore(deps: CoreDependencies): Core {
         return actorResult;
       }
 
-      const result = await confirmOrderPaymentInDb(
+      const result = await confirmAndNotifyOrderPayment(
         { id: orderId },
         { confirmedByOrganizerId: actorResult.data.id },
       );
       if (!result.ok) {
         return result;
-      }
-
-      if (result.data.newlyPaid) {
-        await notifyReceiptByEmail(result.data.order, result.data.participantEmail);
       }
 
       const updated = await prisma.order.findUniqueOrThrow({
@@ -2296,11 +2306,11 @@ export function createCore(deps: CoreDependencies): Core {
       orderId: string,
       options?: { receiptBaseUrl?: string },
     ): Promise<CoreResult<WhatsappConfirmationResult>> {
-      const updated = await updatePaidOrderWhatsappStatus(
+      const updated = await setOrderWhatsappStatus(
         actorOrganizerId,
         orderId,
         "SENT",
-        options?.receiptBaseUrl,
+        options,
       );
       if (!updated.ok) {
         return updated;
@@ -2319,18 +2329,6 @@ export function createCore(deps: CoreDependencies): Core {
       };
     },
 
-    async setOrderWhatsappStatus(
-      actorOrganizerId: string,
-      orderId: string,
-      status: WhatsappDeliveryStatus,
-      options?: { receiptBaseUrl?: string },
-    ): Promise<CoreResult<OrganizerOrderItem>> {
-      return updatePaidOrderWhatsappStatus(
-        actorOrganizerId,
-        orderId,
-        status,
-        options?.receiptBaseUrl,
-      );
-    },
+    setOrderWhatsappStatus,
   };
 }
