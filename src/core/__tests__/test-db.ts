@@ -17,7 +17,7 @@ function ensureTemplateDb(): string {
     return templateDbPath;
   }
 
-  tempRootDir = fs.mkdtempSync(path.join(os.tmpdir(), "rifa-core-tests-"));
+  tempRootDir = fs.mkdtempSync(path.join(os.tmpdir(), "campanha-core-tests-"));
   const candidatePath = path.join(tempRootDir, "template.db");
   const prismaCli = path.resolve(process.cwd(), "node_modules", "prisma", "build", "index.js");
 

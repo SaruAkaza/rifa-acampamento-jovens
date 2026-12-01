@@ -1,7 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 
 export type CampaignStatus = "DRAFT" | "ACTIVE" | "CLOSED";
-export type PixMode = "STATIC" | "AUTOMATIC";
 export type NumberStatus = "AVAILABLE" | "RESERVED" | "PAID";
 
 export interface PublicCampaignImage {

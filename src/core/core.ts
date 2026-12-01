@@ -22,14 +22,40 @@ function fail<T>(error: CoreError): CoreResult<T> {
   return { ok: false, error };
 }
 
+function toCampaignStatus(rawStatus: string): CampaignStatus {
+  if (rawStatus === "ACTIVE" || rawStatus === "CLOSED") {
+    return rawStatus;
+  }
+  return "DRAFT";
+}
+
 function normalizeUniqueNumbers(numbers: number[]): number[] {
   return Array.from(new Set(numbers)).sort((a, b) => a - b);
 }
 
-function areValidCampaignNumbers(numbers: number[], totalNumbers: number): boolean {
-  return numbers.every(
-    (value) => Number.isInteger(value) && value >= 1 && value <= totalNumbers,
+function validateSelectionNumbers(
+  numbers: number[],
+  totalNumbers: number,
+  maxNumbersPerOrder: number,
+): CoreError | null {
+  const hasInvalid = numbers.some(
+    (value) => !Number.isInteger(value) || value < 1 || value > totalNumbers,
   );
+  if (hasInvalid) {
+    return {
+      code: "INVALID_NUMBERS",
+      message: `Informe Números inteiros entre 1 e ${totalNumbers}.`,
+    };
+  }
+
+  if (numbers.length > maxNumbersPerOrder) {
+    return {
+      code: "ORDER_LIMIT_EXCEEDED",
+      message: `O limite máximo é de ${maxNumbersPerOrder} Números por Pedido.`,
+    };
+  }
+
+  return null;
 }
 
 function buildSelectionItems(
@@ -155,7 +181,7 @@ export function createCore(deps: CoreDependencies): Core {
         slug: campaign.slug,
         title: campaign.title,
         subtitle: campaign.subtitle,
-        status: campaign.status as CampaignStatus,
+        status: toCampaignStatus(campaign.status),
         totalNumbers: campaign.totalNumbers,
         unitPriceCents: campaign.unitPriceCents,
         maxNumbersPerOrder: campaign.maxNumbersPerOrder,
@@ -234,7 +260,7 @@ export function createCore(deps: CoreDependencies): Core {
         description: campaign.description,
         prizeDescription: campaign.prizeDescription,
         drawRule: campaign.drawRule,
-        status: campaign.status as CampaignStatus,
+        status: toCampaignStatus(campaign.status),
         totalNumbers: campaign.totalNumbers,
         unitPriceCents: campaign.unitPriceCents,
         maxNumbersPerOrder: campaign.maxNumbersPerOrder,
@@ -261,18 +287,13 @@ export function createCore(deps: CoreDependencies): Core {
 
       const uniqueNumbers = normalizeUniqueNumbers(input.selectedNumbers);
 
-      if (!areValidCampaignNumbers(uniqueNumbers, campaign.totalNumbers)) {
-        return fail({
-          code: "INVALID_NUMBERS",
-          message: `Informe Números inteiros entre 1 e ${campaign.totalNumbers}.`,
-        });
-      }
-
-      if (uniqueNumbers.length > campaign.maxNumbersPerOrder) {
-        return fail({
-          code: "ORDER_LIMIT_EXCEEDED",
-          message: `O limite máximo é de ${campaign.maxNumbersPerOrder} Números por Pedido.`,
-        });
+      const validationError = validateSelectionNumbers(
+        uniqueNumbers,
+        campaign.totalNumbers,
+        campaign.maxNumbersPerOrder,
+      );
+      if (validationError) {
+        return fail(validationError);
       }
 
       if (uniqueNumbers.length > 0) {
@@ -330,10 +351,19 @@ export function createCore(deps: CoreDependencies): Core {
       const alreadySelected = normalizeUniqueNumbers(
         input.alreadySelectedNumbers ?? [],
       );
-      if (!areValidCampaignNumbers(alreadySelected, campaign.totalNumbers)) {
+      const selectionError = validateSelectionNumbers(
+        alreadySelected,
+        campaign.totalNumbers,
+        campaign.maxNumbersPerOrder,
+      );
+      if (selectionError) {
+        return fail(selectionError);
+      }
+
+      if (alreadySelected.length + input.quantity > campaign.maxNumbersPerOrder) {
         return fail({
-          code: "INVALID_NUMBERS",
-          message: `Informe Números inteiros entre 1 e ${campaign.totalNumbers}.`,
+          code: "ORDER_LIMIT_EXCEEDED",
+          message: `O limite máximo é de ${campaign.maxNumbersPerOrder} Números por Pedido.`,
         });
       }
 
@@ -345,21 +375,23 @@ export function createCore(deps: CoreDependencies): Core {
           },
         },
         select: { number: true },
+        orderBy: { number: "asc" },
       });
 
       const occupiedSet = new Set(occupied.map((item) => item.number));
-      const cleanAlreadySelected = alreadySelected.filter(
-        (value) => !occupiedSet.has(value),
+      const unavailableSelected = alreadySelected.filter((value) =>
+        occupiedSet.has(value),
       );
-
-      if (cleanAlreadySelected.length + input.quantity > campaign.maxNumbersPerOrder) {
+      if (unavailableSelected.length > 0) {
         return fail({
-          code: "ORDER_LIMIT_EXCEEDED",
-          message: `O limite máximo é de ${campaign.maxNumbersPerOrder} Números por Pedido.`,
+          code: "NUMBERS_UNAVAILABLE",
+          message:
+            "Alguns Números da sua seleção atual acabaram de ser reservados ou pagos.",
+          unavailableNumbers: unavailableSelected,
         });
       }
 
-      const excludedSet = new Set([...occupiedSet, ...cleanAlreadySelected]);
+      const excludedSet = new Set([...occupiedSet, ...alreadySelected]);
       const availablePool: number[] = [];
       for (let value = 1; value <= campaign.totalNumbers; value += 1) {
         if (!excludedSet.has(value)) {
@@ -380,7 +412,7 @@ export function createCore(deps: CoreDependencies): Core {
         random,
       );
       const mergedSelected = normalizeUniqueNumbers([
-        ...cleanAlreadySelected,
+        ...alreadySelected,
         ...pickedNumbersRaw,
       ]);
 

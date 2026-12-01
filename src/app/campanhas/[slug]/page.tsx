@@ -18,12 +18,6 @@ export default async function CampaignDetailPage(props: {
     notFound();
   }
 
-  const occupiedCount = campaign.counters.reserved + campaign.counters.paid;
-  const progressPercent =
-    campaign.counters.total > 0
-      ? Math.round((occupiedCount / campaign.counters.total) * 100)
-      : 0;
-
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="mb-6">
@@ -62,46 +56,6 @@ export default async function CampaignDetailPage(props: {
               </div>
             </div>
 
-            <div className="mt-6">
-              <div className="mb-2 flex items-center justify-between text-xs font-medium text-[#4B5D56]">
-                <span>Andamento</span>
-                <span className="tabular-nums">
-                  {occupiedCount} de {campaign.counters.total} Números ({progressPercent}%)
-                </span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
-                <div
-                  className="h-full rounded-full bg-[#166534]"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
-
-            <dl className="mt-5 grid grid-cols-3 gap-3 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-3.5 text-center">
-              <div>
-                <dt className="text-xs font-medium text-[#4B5D56]">
-                  Disponível
-                </dt>
-                <dd className="tabular-nums mt-1 text-xl font-bold text-[#166534]">
-                  {campaign.counters.available}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-[#4B5D56]">
-                  Reservado
-                </dt>
-                <dd className="tabular-nums mt-1 text-xl font-bold text-[#B45309]">
-                  {campaign.counters.reserved}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-[#4B5D56]">Pago</dt>
-                <dd className="tabular-nums mt-1 text-xl font-bold text-[#475569]">
-                  {campaign.counters.paid}
-                </dd>
-              </div>
-            </dl>
-
             <div className="mt-6 space-y-4 text-sm leading-relaxed text-[#4B5D56]">
               <div>
                 <h2 className="font-semibold text-[#122620]">Sobre a causa</h2>
@@ -122,14 +76,15 @@ export default async function CampaignDetailPage(props: {
         </div>
       </section>
 
-      {/* Grade e Escolha rápida */}
+      {/* Contadores em tempo real, Escolha rápida e Grade */}
       <CampaignNumberWorkspace
         campaignSlug={campaign.slug}
+        initialStatus={campaign.status}
         totalNumbers={campaign.totalNumbers}
         unitPriceCents={campaign.unitPriceCents}
         maxNumbersPerOrder={campaign.maxNumbersPerOrder}
-        counters={campaign.counters}
-        numbers={campaign.numbers}
+        initialCounters={campaign.counters}
+        initialNumbers={campaign.numbers}
       />
     </main>
   );

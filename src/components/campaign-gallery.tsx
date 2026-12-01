@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { PublicCampaignImage } from "@/core";
+import type { PublicCampaignImage } from "@/core/client";
 
 interface CampaignGalleryProps {
   title: string;

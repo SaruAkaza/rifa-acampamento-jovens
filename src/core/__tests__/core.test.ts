@@ -496,6 +496,18 @@ describe("Core — Fundação, Seed e Vitrine Pública", () => {
       expect(picked.data.selectedNumbers.map((item) => item.number)).toContain(3);
     }
 
+    // Seleção prévia que acabou de ficar ocupada deve ser sinalizada explicitamente
+    const conflict = await coreDeterministic.quickPickNumbers({
+      campaignSlug: "campanha-quick-pick",
+      quantity: 1,
+      alreadySelectedNumbers: [1, 3],
+    });
+    expect(conflict.ok).toBe(false);
+    if (!conflict.ok) {
+      expect(conflict.error.code).toBe("NUMBERS_UNAVAILABLE");
+      expect(conflict.error.unavailableNumbers).toEqual([1]);
+    }
+
     // Limite máximo por Pedido: já tem 3, pedir mais 3 (3 + 3 = 6 > 5) deve falhar
     const overLimit = await coreDeterministic.quickPickNumbers({
       campaignSlug: "campanha-quick-pick",
