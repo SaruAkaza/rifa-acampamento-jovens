@@ -1,4 +1,12 @@
-import type { CoreError, PaymentMethod } from "./types";
+import type {
+  CampaignImageInput,
+  CampaignMutationInput,
+  CampaignStatus,
+  CoreError,
+  PaymentMethod,
+  PixGatewayProvider,
+  PixMode,
+} from "./types";
 
 export function normalizeParticipantName(raw: string): string | null {
   if (typeof raw !== "string") {
@@ -125,6 +133,341 @@ export function validateOrderParticipantInput(input: {
       participantWhatsapp,
       participantEmail: emailResult.email,
       paymentMethod,
+    },
+  };
+}
+
+export function validateCreateOrganizerInput(input: {
+  name: string;
+  email: string;
+  password: string;
+}): { ok: true; data: { name: string; email: string; password: string } } | { ok: false; error: CoreError } {
+  const name = typeof input.name === "string" ? input.name.trim().replace(/\s+/g, " ") : "";
+  if (name.length < 3) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_ORGANIZER_NAME",
+        message: "Informe o nome do Organizador (mínimo de 3 caracteres).",
+      },
+    };
+  }
+
+  const emailResult = normalizeOptionalEmail(input.email);
+  if (!emailResult.valid || !emailResult.email) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_EMAIL",
+        message: "Informe um endereço de e-mail válido para o Organizador.",
+      },
+    };
+  }
+
+  const password = typeof input.password === "string" ? input.password : "";
+  if (password.length < 6) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_PASSWORD",
+        message: "A senha deve ter pelo menos 6 caracteres.",
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      name,
+      email: emailResult.email,
+      password,
+    },
+  };
+}
+
+export function normalizeCampaignSlug(raw: string): string | null {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (normalized.length < 2 || normalized.length > 80) {
+    return null;
+  }
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized)) {
+    return null;
+  }
+  return normalized;
+}
+
+export function validateCampaignImageUrl(raw: string): string | null {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  if (
+    trimmed.startsWith("/api/uploads/") ||
+    trimmed.startsWith("/uploads/") ||
+    trimmed.startsWith("/images/")
+  ) {
+    if (trimmed.includes("..") || trimmed.includes("\\") || trimmed.includes("?") || trimmed.includes("#")) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return trimmed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeOptionalText(value: string | null | undefined): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export interface ValidatedCampaignData {
+  title: string;
+  slug: string;
+  subtitle: string;
+  description: string;
+  prizeDescription: string;
+  drawRule: string;
+  status: CampaignStatus;
+  totalNumbers: number;
+  unitPriceCents: number;
+  maxNumbersPerOrder: number;
+  reservationExpirationMinutes: number;
+  pixMode: PixMode;
+  acceptsCash: boolean;
+  pixKey: string | null;
+  pixReceiverName: string | null;
+  pixReceiverCity: string | null;
+  pixGatewayProvider: PixGatewayProvider | null;
+  pixGatewayAccessToken: string | null;
+  pixGatewayWebhookSecret: string | null;
+  images: CampaignImageInput[];
+}
+
+export function validateCampaignInput(
+  input: CampaignMutationInput,
+  options?: { existingHasAccessToken?: boolean },
+): { ok: true; data: ValidatedCampaignData } | { ok: false; error: CoreError } {
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  const subtitle = typeof input.subtitle === "string" ? input.subtitle.trim() : "";
+  const description = typeof input.description === "string" ? input.description.trim() : "";
+  const prizeDescription =
+    typeof input.prizeDescription === "string" ? input.prizeDescription.trim() : "";
+  const drawRule = typeof input.drawRule === "string" ? input.drawRule.trim() : "";
+
+  if (!title || !subtitle || !description || !prizeDescription || !drawRule) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "Preencha título, subtítulo, descrição, prêmio e regra do sorteio da Campanha.",
+      },
+    };
+  }
+
+  const slug = normalizeCampaignSlug(input.slug);
+  if (!slug) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_SLUG",
+        message:
+          "Informe um slug válido para a URL (apenas letras minúsculas, números e hífens, entre 2 e 80 caracteres).",
+      },
+    };
+  }
+
+  if (input.status !== "DRAFT" && input.status !== "ACTIVE" && input.status !== "CLOSED") {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "Status da Campanha inválido.",
+      },
+    };
+  }
+
+  if (
+    !Number.isInteger(input.totalNumbers) ||
+    input.totalNumbers < 1 ||
+    input.totalNumbers > 10000
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "A quantidade de Números deve ser um inteiro entre 1 e 10.000.",
+      },
+    };
+  }
+
+  if (!Number.isInteger(input.unitPriceCents) || input.unitPriceCents < 1) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "O valor por Número deve ser maior que zero.",
+      },
+    };
+  }
+
+  if (
+    !Number.isInteger(input.maxNumbersPerOrder) ||
+    input.maxNumbersPerOrder < 1 ||
+    input.maxNumbersPerOrder > input.totalNumbers
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: `O limite máximo por Pedido deve ser entre 1 e ${input.totalNumbers} Números.`,
+      },
+    };
+  }
+
+  if (
+    !Number.isInteger(input.reservationExpirationMinutes) ||
+    input.reservationExpirationMinutes < 1 ||
+    input.reservationExpirationMinutes > 10080
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "O prazo de expiração da Reserva deve ser entre 1 e 10.080 minutos.",
+      },
+    };
+  }
+
+  if (input.pixMode !== "STATIC" && input.pixMode !== "AUTOMATIC") {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_PIX_CONFIG",
+        message: "Modo de Pix inválido.",
+      },
+    };
+  }
+
+  if (typeof input.acceptsCash !== "boolean") {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "Informe se a Campanha aceita pagamento em Dinheiro.",
+      },
+    };
+  }
+
+  const imagesInput = Array.isArray(input.images) ? input.images : [];
+  const validatedImages: CampaignImageInput[] = [];
+  for (const item of imagesInput) {
+    const validUrl = validateCampaignImageUrl(item?.url ?? "");
+    if (!validUrl) {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_CAMPAIGN_IMAGE",
+          message:
+            "URL de imagem inválida. Envie uma imagem local ou informe um endereço http(s) válido.",
+        },
+      };
+    }
+    const alt = typeof item.alt === "string" && item.alt.trim() ? item.alt.trim() : title;
+    validatedImages.push({ url: validUrl, alt });
+  }
+
+  const pixKey = normalizeOptionalText(input.pixKey);
+  const pixReceiverName = normalizeOptionalText(input.pixReceiverName);
+  const pixReceiverCity = normalizeOptionalText(input.pixReceiverCity);
+  const pixGatewayAccessToken = normalizeOptionalText(input.pixGatewayAccessToken);
+  const pixGatewayWebhookSecret = normalizeOptionalText(input.pixGatewayWebhookSecret);
+
+  let pixGatewayProvider: PixGatewayProvider | null = null;
+  if (input.pixMode === "AUTOMATIC") {
+    const rawProvider = input.pixGatewayProvider ?? "MERCADO_PAGO";
+    if (rawProvider !== "MERCADO_PAGO" && rawProvider !== "SIMULATOR") {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_PIX_CONFIG",
+          message: "Provedor de Pix Automático inválido.",
+        },
+      };
+    }
+    pixGatewayProvider = rawProvider;
+  } else if (input.pixGatewayProvider === "MERCADO_PAGO" || input.pixGatewayProvider === "SIMULATOR") {
+    pixGatewayProvider = input.pixGatewayProvider;
+  }
+
+  if (input.status === "ACTIVE") {
+    if (input.pixMode === "STATIC" && (!pixKey || !pixReceiverName || !pixReceiverCity)) {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_PIX_CONFIG",
+          message:
+            "Para ativar a Campanha em Pix Estático, informe chave Pix, nome do recebedor e cidade.",
+        },
+      };
+    }
+
+    if (
+      input.pixMode === "AUTOMATIC" &&
+      !pixGatewayAccessToken &&
+      !options?.existingHasAccessToken
+    ) {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_PIX_CONFIG",
+          message:
+            "Para ativar a Campanha em Pix Automático, informe o token de acesso do gateway.",
+        },
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    data: {
+      title,
+      slug,
+      subtitle,
+      description,
+      prizeDescription,
+      drawRule,
+      status: input.status,
+      totalNumbers: input.totalNumbers,
+      unitPriceCents: input.unitPriceCents,
+      maxNumbersPerOrder: input.maxNumbersPerOrder,
+      reservationExpirationMinutes: input.reservationExpirationMinutes,
+      pixMode: input.pixMode,
+      acceptsCash: input.acceptsCash,
+      pixKey,
+      pixReceiverName,
+      pixReceiverCity,
+      pixGatewayProvider,
+      pixGatewayAccessToken,
+      pixGatewayWebhookSecret,
+      images: validatedImages,
     },
   };
 }

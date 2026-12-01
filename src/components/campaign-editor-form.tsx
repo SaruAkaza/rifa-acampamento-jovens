@@ -1,0 +1,848 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type {
+  AdminCampaignDetail,
+  CampaignImageInput,
+  CampaignStatus,
+  PixGatewayProvider,
+  PixMode,
+} from "@/core/client";
+
+interface CampaignEditorFormProps {
+  mode: "create" | "edit";
+  initialCampaign?: AdminCampaignDetail;
+}
+
+function slugifyTitle(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+function formatCentsAsInput(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+function parseReaisToCents(raw: string): number {
+  const normalized = raw.trim().replace(/\s+/g, "").replace(",", ".");
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return 0;
+  }
+  return Math.round(parsed * 100);
+}
+
+export function CampaignEditorForm({
+  mode,
+  initialCampaign,
+}: CampaignEditorFormProps) {
+  const router = useRouter();
+
+  const [title, setTitle] = useState(initialCampaign?.title ?? "");
+  const [slug, setSlug] = useState(initialCampaign?.slug ?? "");
+  const [slugTouched, setSlugTouched] = useState(mode === "edit");
+  const [subtitle, setSubtitle] = useState(initialCampaign?.subtitle ?? "");
+  const [description, setDescription] = useState(initialCampaign?.description ?? "");
+  const [prizeDescription, setPrizeDescription] = useState(
+    initialCampaign?.prizeDescription ?? "",
+  );
+  const [drawRule, setDrawRule] = useState(initialCampaign?.drawRule ?? "");
+  const [status, setStatus] = useState<CampaignStatus>(
+    initialCampaign?.status ?? "DRAFT",
+  );
+
+  const [totalNumbers, setTotalNumbers] = useState(
+    String(initialCampaign?.totalNumbers ?? 200),
+  );
+  const [unitPriceReais, setUnitPriceReais] = useState(
+    formatCentsAsInput(initialCampaign?.unitPriceCents ?? 2000),
+  );
+  const [maxNumbersPerOrder, setMaxNumbersPerOrder] = useState(
+    String(initialCampaign?.maxNumbersPerOrder ?? 50),
+  );
+  const [reservationExpirationMinutes, setReservationExpirationMinutes] = useState(
+    String(initialCampaign?.reservationExpirationMinutes ?? 30),
+  );
+
+  const [pixMode, setPixMode] = useState<PixMode>(
+    initialCampaign?.pixMode ?? "STATIC",
+  );
+  const [acceptsCash, setAcceptsCash] = useState<boolean>(
+    initialCampaign?.acceptsCash ?? true,
+  );
+  const [pixKey, setPixKey] = useState(initialCampaign?.pixKey ?? "");
+  const [pixReceiverName, setPixReceiverName] = useState(
+    initialCampaign?.pixReceiverName ?? "",
+  );
+  const [pixReceiverCity, setPixReceiverCity] = useState(
+    initialCampaign?.pixReceiverCity ?? "",
+  );
+  const [pixGatewayProvider, setPixGatewayProvider] = useState<PixGatewayProvider>(
+    initialCampaign?.pixGatewayProvider ?? "MERCADO_PAGO",
+  );
+  const [pixGatewayAccessToken, setPixGatewayAccessToken] = useState("");
+  const [pixGatewayWebhookSecret, setPixGatewayWebhookSecret] = useState("");
+
+  const [images, setImages] = useState<CampaignImageInput[]>(
+    initialCampaign?.images.map((img) => ({ url: img.url, alt: img.alt })) ?? [],
+  );
+  const [externalImageUrl, setExternalImageUrl] = useState("");
+  const [externalImageAlt, setExternalImageAlt] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  function handleTitleChange(nextTitle: string) {
+    setTitle(nextTitle);
+    if (mode === "create" && !slugTouched) {
+      setSlug(slugifyTitle(nextTitle));
+    }
+  }
+
+  async function handleLocalUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+
+    setErrorMessage(null);
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/organizador/uploads", {
+        method: "POST",
+        body: formData,
+      });
+
+      const payload = (await response.json().catch(() => null)) as {
+        url?: string;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok || !payload?.url) {
+        setErrorMessage(
+          payload?.error?.message ?? "Não foi possível enviar a imagem selecionada.",
+        );
+        return;
+      }
+
+      const uploadedUrl = payload.url;
+      setImages((prev) => [
+        ...prev,
+        {
+          url: uploadedUrl,
+          alt: title.trim() || file.name.replace(/\.[^.]+$/, ""),
+        },
+      ]);
+    } catch {
+      setErrorMessage("Falha de conexão ao enviar a imagem.");
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  function handleAddExternalImage() {
+    const trimmedUrl = externalImageUrl.trim();
+    if (!trimmedUrl) {
+      return;
+    }
+    setErrorMessage(null);
+    setImages((prev) => [
+      ...prev,
+      {
+        url: trimmedUrl,
+        alt: externalImageAlt.trim() || title.trim() || "Imagem da Campanha",
+      },
+    ]);
+    setExternalImageUrl("");
+    setExternalImageAlt("");
+  }
+
+  function moveImage(index: number, direction: -1 | 1) {
+    setImages((prev) => {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= prev.length) {
+        return prev;
+      }
+      const next = [...prev];
+      const current = next[index];
+      next[index] = next[targetIndex];
+      next[targetIndex] = current;
+      return next;
+    });
+  }
+
+  function removeImage(index: number) {
+    setImages((prev) => prev.filter((_, idx) => idx !== index));
+  }
+
+  function updateImageAlt(index: number, nextAlt: string) {
+    setImages((prev) =>
+      prev.map((img, idx) => (idx === index ? { ...img, alt: nextAlt } : img)),
+    );
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage(null);
+    setSubmitting(true);
+
+    const endpoint =
+      mode === "create"
+        ? "/api/organizador/campanhas"
+        : `/api/organizador/campanhas/${initialCampaign?.id}`;
+    const method = mode === "create" ? "POST" : "PATCH";
+
+    try {
+      const response = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          slug,
+          subtitle,
+          description,
+          prizeDescription,
+          drawRule,
+          status,
+          totalNumbers: Number.parseInt(totalNumbers, 10),
+          unitPriceCents: parseReaisToCents(unitPriceReais),
+          maxNumbersPerOrder: Number.parseInt(maxNumbersPerOrder, 10),
+          reservationExpirationMinutes: Number.parseInt(
+            reservationExpirationMinutes,
+            10,
+          ),
+          pixMode,
+          acceptsCash,
+          pixKey: pixKey.trim() || null,
+          pixReceiverName: pixReceiverName.trim() || null,
+          pixReceiverCity: pixReceiverCity.trim() || null,
+          pixGatewayProvider: pixMode === "AUTOMATIC" ? pixGatewayProvider : null,
+          pixGatewayAccessToken: pixGatewayAccessToken.trim() || null,
+          pixGatewayWebhookSecret: pixGatewayWebhookSecret.trim() || null,
+          images,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok) {
+        setErrorMessage(
+          payload?.error?.message ?? "Não foi possível salvar a Campanha.",
+        );
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      router.push("/organizador");
+      router.refresh();
+    } catch {
+      setErrorMessage("Falha de conexão ao salvar a Campanha.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-8">
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+        >
+          {errorMessage}
+        </div>
+      ) : null}
+
+      <section className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs">
+        <h2 className="text-lg font-bold text-[#122620]">Informações da Campanha</h2>
+        <p className="mt-1 text-sm text-[#4B5D56]">
+          Defina identificação, textos de apresentação, prêmio e regra do sorteio.
+        </p>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="campaign-title"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Título da Campanha
+            </label>
+            <input
+              id="campaign-title"
+              type="text"
+              required
+              value={title}
+              onChange={(event) => handleTitleChange(event.target.value)}
+              placeholder="Ex.: Acampamento de Jovens 2026"
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label
+                htmlFor="campaign-slug"
+                className="block text-sm font-medium text-[#122620]"
+              >
+                Slug da URL
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setSlug(slugifyTitle(title));
+                  setSlugTouched(true);
+                }}
+                className="text-xs font-semibold text-[#166534] hover:underline"
+              >
+                Gerar pelo título
+              </button>
+            </div>
+            <input
+              id="campaign-slug"
+              type="text"
+              required
+              value={slug}
+              onChange={(event) => {
+                setSlug(event.target.value);
+                setSlugTouched(true);
+              }}
+              placeholder="acampamento-de-jovens-2026"
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="campaign-subtitle"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Subtítulo / Causa
+            </label>
+            <input
+              id="campaign-subtitle"
+              type="text"
+              required
+              value={subtitle}
+              onChange={(event) => setSubtitle(event.target.value)}
+              placeholder="Ex.: Arrecadação para inscrições e transporte do Acampamento"
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="campaign-description"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Descrição completa
+            </label>
+            <textarea
+              id="campaign-description"
+              required
+              rows={3}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="campaign-prize"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Prêmio
+            </label>
+            <textarea
+              id="campaign-prize"
+              required
+              rows={3}
+              value={prizeDescription}
+              onChange={(event) => setPrizeDescription(event.target.value)}
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="campaign-draw-rule"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Regra do sorteio
+            </label>
+            <textarea
+              id="campaign-draw-rule"
+              required
+              rows={3}
+              value={drawRule}
+              onChange={(event) => setDrawRule(event.target.value)}
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="campaign-status"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Status da Campanha
+            </label>
+            <select
+              id="campaign-status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as CampaignStatus)}
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            >
+              <option value="DRAFT">Rascunho (oculta na vitrine)</option>
+              <option value="ACTIVE">Ativa (aberta para Participantes)</option>
+              <option value="CLOSED">Encerrada (somente consulta)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs">
+        <h2 className="text-lg font-bold text-[#122620]">
+          Números, Valores e Reserva
+        </h2>
+        <p className="mt-1 text-sm text-[#4B5D56]">
+          Configure a grade de Números, preço unitário, limite por Pedido e expiração.
+        </p>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label
+              htmlFor="campaign-total-numbers"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Quantidade de Números
+            </label>
+            <input
+              id="campaign-total-numbers"
+              type="number"
+              min={1}
+              max={10000}
+              required
+              value={totalNumbers}
+              onChange={(event) => setTotalNumbers(event.target.value)}
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="campaign-unit-price"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Valor por Número (R$)
+            </label>
+            <input
+              id="campaign-unit-price"
+              type="text"
+              required
+              value={unitPriceReais}
+              onChange={(event) => setUnitPriceReais(event.target.value)}
+              placeholder="20,00"
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="campaign-max-order"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Máximo por Pedido
+            </label>
+            <input
+              id="campaign-max-order"
+              type="number"
+              min={1}
+              required
+              value={maxNumbersPerOrder}
+              onChange={(event) => setMaxNumbersPerOrder(event.target.value)}
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="campaign-expiration"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Expiração da Reserva (min)
+            </label>
+            <input
+              id="campaign-expiration"
+              type="number"
+              min={1}
+              max={10080}
+              required
+              value={reservationExpirationMinutes}
+              onChange={(event) => setReservationExpirationMinutes(event.target.value)}
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs">
+        <h2 className="text-lg font-bold text-[#122620]">Imagens da Campanha</h2>
+        <p className="mt-1 text-sm text-[#4B5D56]">
+          Envie imagens locais do computador ou adicione URLs externas sem custo.
+        </p>
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8F9F6] p-4">
+            <label
+              htmlFor="campaign-local-upload"
+              className="block text-sm font-semibold text-[#122620]"
+            >
+              Upload local (PNG, JPG, WebP ou GIF até 5 MB)
+            </label>
+            <input
+              id="campaign-local-upload"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              disabled={uploadingImage}
+              onChange={handleLocalUpload}
+              className="mt-2 block w-full text-xs text-[#4B5D56] file:mr-3 file:rounded-lg file:border-0 file:bg-[#166534] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-[#14532D]"
+            />
+            {uploadingImage ? (
+              <p className="mt-2 text-xs font-medium text-[#166534]">
+                Enviando imagem...
+              </p>
+            ) : null}
+          </div>
+
+          <div className="rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-4 space-y-2.5">
+            <span className="block text-sm font-semibold text-[#122620]">
+              Adicionar por URL externa
+            </span>
+            <input
+              type="url"
+              value={externalImageUrl}
+              onChange={(event) => setExternalImageUrl(event.target.value)}
+              placeholder="https://exemplo.org/foto-premio.jpg"
+              className="w-full rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620] outline-none focus:border-[#166534]"
+            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={externalImageAlt}
+                onChange={(event) => setExternalImageAlt(event.target.value)}
+                placeholder="Descrição da imagem (alt)"
+                className="flex-1 rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620] outline-none focus:border-[#166534]"
+              />
+              <button
+                type="button"
+                onClick={handleAddExternalImage}
+                className="rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs font-semibold text-[#122620] hover:bg-[#F1F5F9]"
+              >
+                Adicionar URL
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {images.length > 0 ? (
+          <ul className="mt-5 space-y-3">
+            {images.map((image, index) => (
+              <li
+                key={`${image.url}-${index}`}
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-3"
+              >
+                <img
+                  src={image.url}
+                  alt={image.alt}
+                  className="h-16 w-24 shrink-0 rounded-lg border border-[#E2E8E2] bg-white object-cover"
+                />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <p className="truncate text-xs font-medium text-[#4B5D56]">
+                    {image.url}
+                  </p>
+                  <input
+                    type="text"
+                    value={image.alt}
+                    onChange={(event) => updateImageAlt(index, event.target.value)}
+                    aria-label={`Descrição da imagem ${index + 1}`}
+                    placeholder="Texto alternativo da imagem"
+                    className="w-full rounded-lg border border-[#E2E8E2] bg-white px-2.5 py-1.5 text-xs text-[#122620]"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={index === 0}
+                    onClick={() => moveImage(index, -1)}
+                    className="rounded-lg border border-[#E2E8E2] bg-white px-2.5 py-1.5 text-xs font-medium text-[#122620] disabled:opacity-40"
+                  >
+                    Subir
+                  </button>
+                  <button
+                    type="button"
+                    disabled={index === images.length - 1}
+                    onClick={() => moveImage(index, 1)}
+                    className="rounded-lg border border-[#E2E8E2] bg-white px-2.5 py-1.5 text-xs font-medium text-[#122620] disabled:opacity-40"
+                  >
+                    Descer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeImage(index)}
+                    className="rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                  >
+                    Remover
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-xs text-[#4B5D56]">
+            Nenhuma imagem adicionada ainda.
+          </p>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs">
+        <h2 className="text-lg font-bold text-[#122620]">
+          Modo de Pix e Pagamento em Dinheiro
+        </h2>
+        <p className="mt-1 text-sm text-[#4B5D56]">
+          Escolha entre Pix Estático (taxa zero e conferência manual) ou Pix Automático
+          via gateway. Credenciais nunca são expostas nas páginas públicas.
+        </p>
+
+        <div className="mt-5 space-y-5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${
+                pixMode === "STATIC"
+                  ? "border-[#166534] bg-[#E8F5EC]/40"
+                  : "border-[#E2E8E2] bg-white"
+              }`}
+            >
+              <input
+                type="radio"
+                name="pixMode"
+                value="STATIC"
+                checked={pixMode === "STATIC"}
+                onChange={() => setPixMode("STATIC")}
+                className="mt-1"
+              />
+              <div>
+                <span className="block text-sm font-semibold text-[#122620]">
+                  Pix Estático (taxa zero)
+                </span>
+                <span className="block text-xs text-[#4B5D56]">
+                  QR Code com chave Pix da igreja e confirmação manual no painel.
+                </span>
+              </div>
+            </label>
+
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${
+                pixMode === "AUTOMATIC"
+                  ? "border-[#166534] bg-[#E8F5EC]/40"
+                  : "border-[#E2E8E2] bg-white"
+              }`}
+            >
+              <input
+                type="radio"
+                name="pixMode"
+                value="AUTOMATIC"
+                checked={pixMode === "AUTOMATIC"}
+                onChange={() => setPixMode("AUTOMATIC")}
+                className="mt-1"
+              />
+              <div>
+                <span className="block text-sm font-semibold text-[#122620]">
+                  Pix Automático (gateway)
+                </span>
+                <span className="block text-xs text-[#4B5D56]">
+                  Cobrança dinâmica com baixa automática por webhook do provedor.
+                </span>
+              </div>
+            </label>
+          </div>
+
+          {pixMode === "STATIC" ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="campaign-pix-key"
+                  className="mb-1.5 block text-sm font-medium text-[#122620]"
+                >
+                  Chave Pix
+                </label>
+                <input
+                  id="campaign-pix-key"
+                  type="text"
+                  value={pixKey}
+                  onChange={(event) => setPixKey(event.target.value)}
+                  placeholder="acampamento@igreja.local"
+                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="campaign-pix-receiver"
+                  className="mb-1.5 block text-sm font-medium text-[#122620]"
+                >
+                  Nome do recebedor
+                </label>
+                <input
+                  id="campaign-pix-receiver"
+                  type="text"
+                  value={pixReceiverName}
+                  onChange={(event) => setPixReceiverName(event.target.value)}
+                  placeholder="Igreja Comunidade Jovem"
+                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="campaign-pix-city"
+                  className="mb-1.5 block text-sm font-medium text-[#122620]"
+                >
+                  Cidade do recebedor
+                </label>
+                <input
+                  id="campaign-pix-city"
+                  type="text"
+                  value={pixReceiverCity}
+                  onChange={(event) => setPixReceiverCity(event.target.value)}
+                  placeholder="SAO PAULO"
+                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="campaign-gateway-provider"
+                  className="mb-1.5 block text-sm font-medium text-[#122620]"
+                >
+                  Provedor do gateway
+                </label>
+                <select
+                  id="campaign-gateway-provider"
+                  value={pixGatewayProvider}
+                  onChange={(event) =>
+                    setPixGatewayProvider(event.target.value as PixGatewayProvider)
+                  }
+                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                >
+                  <option value="MERCADO_PAGO">Mercado Pago</option>
+                  <option value="SIMULATOR">Simulador Local</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="campaign-gateway-token"
+                  className="mb-1.5 block text-sm font-medium text-[#122620]"
+                >
+                  Access Token do gateway
+                </label>
+                <input
+                  id="campaign-gateway-token"
+                  type="password"
+                  autoComplete="new-password"
+                  value={pixGatewayAccessToken}
+                  onChange={(event) => setPixGatewayAccessToken(event.target.value)}
+                  placeholder={
+                    initialCampaign?.hasPixGatewayAccessToken
+                      ? "Configurado (deixe em branco para manter)"
+                      : "Cole o Access Token"
+                  }
+                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                />
+                {initialCampaign?.hasPixGatewayAccessToken ? (
+                  <p className="mt-1 text-xs text-[#166534]">
+                    Token já configurado; deixe em branco para manter o atual.
+                  </p>
+                ) : null}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="campaign-gateway-webhook-secret"
+                  className="mb-1.5 block text-sm font-medium text-[#122620]"
+                >
+                  Segredo do webhook (opcional)
+                </label>
+                <input
+                  id="campaign-gateway-webhook-secret"
+                  type="password"
+                  autoComplete="new-password"
+                  value={pixGatewayWebhookSecret}
+                  onChange={(event) => setPixGatewayWebhookSecret(event.target.value)}
+                  placeholder={
+                    initialCampaign?.hasPixGatewayWebhookSecret
+                      ? "Configurado (deixe em branco para manter)"
+                      : "Opcional"
+                  }
+                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                />
+                {initialCampaign?.hasPixGatewayWebhookSecret ? (
+                  <p className="mt-1 text-xs text-[#166534]">
+                    Segredo já configurado; deixe em branco para manter o atual.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          )}
+
+          <label className="flex items-center gap-2.5 pt-1 text-sm font-medium text-[#122620]">
+            <input
+              type="checkbox"
+              checked={acceptsCash}
+              onChange={(event) => setAcceptsCash(event.target.checked)}
+              className="h-4 w-4 rounded border-[#CBD5E1] accent-[#166534]"
+            />
+            <span>Aceitar pagamento em Dinheiro (presencial com o Organizador)</span>
+          </label>
+        </div>
+      </section>
+
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <Link
+          href="/organizador"
+          className="rounded-xl border border-[#E2E8E2] bg-white px-5 py-2.5 text-sm font-semibold text-[#4B5D56] hover:bg-[#F8F9F6]"
+        >
+          Cancelar
+        </Link>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="rounded-xl bg-[#166534] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D] disabled:opacity-60"
+        >
+          {submitting
+            ? "Salvando..."
+            : mode === "create"
+              ? "Criar Campanha"
+              : "Salvar alterações"}
+        </button>
+      </div>
+    </form>
+  );
+}

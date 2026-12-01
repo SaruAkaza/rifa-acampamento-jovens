@@ -3,6 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 export type CampaignStatus = "DRAFT" | "ACTIVE" | "CLOSED";
 export type NumberStatus = "AVAILABLE" | "RESERVED" | "PAID";
 export type PixMode = "STATIC" | "AUTOMATIC";
+export type PixGatewayProvider = "MERCADO_PAGO" | "SIMULATOR";
 export type PaymentMethod = "PIX" | "CASH";
 export type OrderStatus = "RESERVED" | "PAID" | "EXPIRED" | "CANCELLED";
 
@@ -123,6 +124,100 @@ export interface ExpireReservationsResult {
   expiredCount: number;
 }
 
+export interface OrganizerAccount {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface AuthenticateOrganizerInput {
+  email: string;
+  password: string;
+}
+
+export interface CreateOrganizerInput {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface CampaignImageInput {
+  url: string;
+  alt: string;
+}
+
+export interface AdminCampaignSummary {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  status: CampaignStatus;
+  totalNumbers: number;
+  unitPriceCents: number;
+  maxNumbersPerOrder: number;
+  reservationExpirationMinutes: number;
+  pixMode: PixMode;
+  acceptsCash: boolean;
+  coverImage: PublicCampaignImage | null;
+  counters: CampaignCounters;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCampaignDetail {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  prizeDescription: string;
+  drawRule: string;
+  status: CampaignStatus;
+  totalNumbers: number;
+  unitPriceCents: number;
+  maxNumbersPerOrder: number;
+  reservationExpirationMinutes: number;
+  pixMode: PixMode;
+  acceptsCash: boolean;
+  pixKey: string | null;
+  pixReceiverName: string | null;
+  pixReceiverCity: string | null;
+  pixGatewayProvider: PixGatewayProvider | null;
+  hasPixGatewayAccessToken: boolean;
+  hasPixGatewayWebhookSecret: boolean;
+  images: PublicCampaignImage[];
+  counters: CampaignCounters;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CampaignMutationInput {
+  title: string;
+  slug: string;
+  subtitle: string;
+  description: string;
+  prizeDescription: string;
+  drawRule: string;
+  status: CampaignStatus;
+  totalNumbers: number;
+  unitPriceCents: number;
+  maxNumbersPerOrder: number;
+  reservationExpirationMinutes: number;
+  pixMode: PixMode;
+  acceptsCash: boolean;
+  pixKey?: string | null;
+  pixReceiverName?: string | null;
+  pixReceiverCity?: string | null;
+  pixGatewayProvider?: PixGatewayProvider | null;
+  pixGatewayAccessToken?: string | null;
+  pixGatewayWebhookSecret?: string | null;
+  images: CampaignImageInput[];
+}
+
+export type CreateCampaignInput = CampaignMutationInput;
+export type UpdateCampaignInput = CampaignMutationInput;
+
 export type CoreErrorCode =
   | "CAMPAIGN_NOT_FOUND"
   | "CAMPAIGN_NOT_ACTIVE"
@@ -136,7 +231,18 @@ export type CoreErrorCode =
   | "INVALID_EMAIL"
   | "INVALID_PAYMENT_METHOD"
   | "PAYMENT_METHOD_NOT_AVAILABLE"
-  | "PIX_NOT_CONFIGURED";
+  | "PIX_NOT_CONFIGURED"
+  | "UNAUTHORIZED"
+  | "INVALID_CREDENTIALS"
+  | "INVALID_ORGANIZER_NAME"
+  | "INVALID_PASSWORD"
+  | "ORGANIZER_EMAIL_EXISTS"
+  | "INVALID_CAMPAIGN_DATA"
+  | "INVALID_CAMPAIGN_SLUG"
+  | "CAMPAIGN_SLUG_EXISTS"
+  | "INVALID_CAMPAIGN_IMAGE"
+  | "INVALID_PIX_CONFIG"
+  | "INVALID_TOTAL_NUMBERS_REDUCTION";
 
 export interface CoreError {
   code: CoreErrorCode;
@@ -170,4 +276,25 @@ export interface Core {
   createOrder(input: CreateOrderInput): Promise<CoreResult<PublicOrderDetail>>;
   getPublicOrderByCode(publicCode: string): Promise<PublicOrderDetail | null>;
   expireOverdueReservations(): Promise<ExpireReservationsResult>;
+  authenticateOrganizer(input: AuthenticateOrganizerInput): Promise<CoreResult<OrganizerAccount>>;
+  getOrganizerById(organizerId: string): Promise<OrganizerAccount | null>;
+  listOrganizers(actorOrganizerId: string): Promise<CoreResult<OrganizerAccount[]>>;
+  createOrganizer(
+    actorOrganizerId: string,
+    input: CreateOrganizerInput,
+  ): Promise<CoreResult<OrganizerAccount>>;
+  listAdminCampaigns(actorOrganizerId: string): Promise<CoreResult<AdminCampaignSummary[]>>;
+  getAdminCampaignById(
+    actorOrganizerId: string,
+    campaignId: string,
+  ): Promise<CoreResult<AdminCampaignDetail>>;
+  createCampaign(
+    actorOrganizerId: string,
+    input: CreateCampaignInput,
+  ): Promise<CoreResult<AdminCampaignDetail>>;
+  updateCampaign(
+    actorOrganizerId: string,
+    campaignId: string,
+    input: UpdateCampaignInput,
+  ): Promise<CoreResult<AdminCampaignDetail>>;
 }

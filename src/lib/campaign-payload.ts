@@ -1,0 +1,60 @@
+import type {
+  CampaignImageInput,
+  CampaignMutationInput,
+  CampaignStatus,
+  PixGatewayProvider,
+  PixMode,
+} from "@/core/client";
+
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function asOptionalString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function asNumber(value: unknown): number {
+  return typeof value === "number" ? value : Number(value);
+}
+
+export function parseCampaignMutationBody(raw: unknown): CampaignMutationInput | null {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+
+  const body = raw as Record<string, unknown>;
+  const imagesRaw = Array.isArray(body.images) ? body.images : [];
+  const images: CampaignImageInput[] = imagesRaw.map((item) => {
+    const record = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+    return {
+      url: asString(record.url),
+      alt: asString(record.alt),
+    };
+  });
+
+  return {
+    title: asString(body.title),
+    slug: asString(body.slug),
+    subtitle: asString(body.subtitle),
+    description: asString(body.description),
+    prizeDescription: asString(body.prizeDescription),
+    drawRule: asString(body.drawRule),
+    status: asString(body.status) as CampaignStatus,
+    totalNumbers: asNumber(body.totalNumbers),
+    unitPriceCents: asNumber(body.unitPriceCents),
+    maxNumbersPerOrder: asNumber(body.maxNumbersPerOrder),
+    reservationExpirationMinutes: asNumber(body.reservationExpirationMinutes),
+    pixMode: asString(body.pixMode) as PixMode,
+    acceptsCash: Boolean(body.acceptsCash),
+    pixKey: asOptionalString(body.pixKey),
+    pixReceiverName: asOptionalString(body.pixReceiverName),
+    pixReceiverCity: asOptionalString(body.pixReceiverCity),
+    pixGatewayProvider: asOptionalString(
+      body.pixGatewayProvider,
+    ) as PixGatewayProvider | null,
+    pixGatewayAccessToken: asOptionalString(body.pixGatewayAccessToken),
+    pixGatewayWebhookSecret: asOptionalString(body.pixGatewayWebhookSecret),
+    images,
+  };
+}

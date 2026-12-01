@@ -4,21 +4,29 @@ import {
   reconcileExpiredOrdersInTx,
 } from "./expiration";
 import { formatNumberLabel } from "./format";
+import { hashPassword, verifyPassword } from "./password";
 import { buildStaticPixBrCode } from "./pix-brcode";
 import { generatePixQrCodeDataUrl } from "./qrcode";
 import { seedInitialData as runSeedInitialData } from "./seed";
 import type {
+  AdminCampaignDetail,
+  AdminCampaignSummary,
+  AuthenticateOrganizerInput,
   CampaignCounters,
   CampaignStatus,
   Core,
   CoreDependencies,
   CoreError,
   CoreResult,
+  CreateCampaignInput,
   CreateOrderInput,
+  CreateOrganizerInput,
   ExpireReservationsResult,
   NumberStatus,
   OrderStatus,
+  OrganizerAccount,
   PaymentMethod,
+  PixGatewayProvider,
   PixMode,
   PreviewSelectionInput,
   PublicCampaignDetail,
@@ -29,8 +37,13 @@ import type {
   QuickPickResult,
   SelectedNumberItem,
   SelectionSummary,
+  UpdateCampaignInput,
 } from "./types";
-import { validateOrderParticipantInput } from "./validation";
+import {
+  validateCampaignInput,
+  validateCreateOrganizerInput,
+  validateOrderParticipantInput,
+} from "./validation";
 
 const PUBLIC_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PUBLIC_CODE_SUFFIX_LENGTH = 6;
@@ -53,6 +66,24 @@ const PUBLIC_ORDER_INCLUDE = {
   },
 } as const;
 
+const ADMIN_CAMPAIGN_INCLUDE = {
+  images: {
+    orderBy: { sortOrder: "asc" },
+  },
+  allocations: {
+    where: {
+      order: {
+        status: { in: ["RESERVED", "PAID"] },
+      },
+    },
+    select: {
+      order: {
+        select: { status: true },
+      },
+    },
+  },
+} satisfies Prisma.CampaignInclude;
+
 class RetryOrderTransactionError extends Error {}
 
 function fail<T>(error: CoreError): CoreResult<T> {
@@ -70,6 +101,13 @@ function toPixMode(rawPixMode: string): PixMode {
   return rawPixMode === "AUTOMATIC" ? "AUTOMATIC" : "STATIC";
 }
 
+function toPixGatewayProvider(rawProvider: string | null): PixGatewayProvider | null {
+  if (rawProvider === "MERCADO_PAGO" || rawProvider === "SIMULATOR") {
+    return rawProvider;
+  }
+  return null;
+}
+
 function toPaymentMethod(rawMethod: string): PaymentMethod {
   return rawMethod === "CASH" ? "CASH" : "PIX";
 }
@@ -79,6 +117,123 @@ function toOrderStatus(rawStatus: string): OrderStatus {
     return rawStatus;
   }
   return "RESERVED";
+}
+
+function formatOrganizerAccount(organizer: {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: Date;
+}): OrganizerAccount {
+  return {
+    id: organizer.id,
+    name: organizer.name,
+    email: organizer.email,
+    createdAt: organizer.createdAt.toISOString(),
+  };
+}
+
+function formatAdminCampaignSummary(campaign: {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  status: string;
+  totalNumbers: number;
+  unitPriceCents: number;
+  maxNumbersPerOrder: number;
+  reservationExpirationMinutes: number;
+  pixMode: string;
+  acceptsCash: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
+  allocations: Array<{ order: { status: string } }>;
+}): AdminCampaignSummary {
+  const firstImage = campaign.images[0] ?? null;
+  return {
+    id: campaign.id,
+    slug: campaign.slug,
+    title: campaign.title,
+    subtitle: campaign.subtitle,
+    status: toCampaignStatus(campaign.status),
+    totalNumbers: campaign.totalNumbers,
+    unitPriceCents: campaign.unitPriceCents,
+    maxNumbersPerOrder: campaign.maxNumbersPerOrder,
+    reservationExpirationMinutes: campaign.reservationExpirationMinutes,
+    pixMode: toPixMode(campaign.pixMode),
+    acceptsCash: campaign.acceptsCash,
+    coverImage: firstImage
+      ? {
+          id: firstImage.id,
+          url: firstImage.url,
+          alt: firstImage.alt,
+          sortOrder: firstImage.sortOrder,
+        }
+      : null,
+    counters: buildCounters(campaign.totalNumbers, campaign.allocations),
+    createdAt: campaign.createdAt.toISOString(),
+    updatedAt: campaign.updatedAt.toISOString(),
+  };
+}
+
+function formatAdminCampaignDetail(campaign: {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  prizeDescription: string;
+  drawRule: string;
+  status: string;
+  totalNumbers: number;
+  unitPriceCents: number;
+  maxNumbersPerOrder: number;
+  reservationExpirationMinutes: number;
+  pixMode: string;
+  acceptsCash: boolean;
+  pixKey: string | null;
+  pixReceiverName: string | null;
+  pixReceiverCity: string | null;
+  pixGatewayProvider: string | null;
+  pixGatewayAccessToken: string | null;
+  pixGatewayWebhookSecret: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
+  allocations: Array<{ order: { status: string } }>;
+}): AdminCampaignDetail {
+  return {
+    id: campaign.id,
+    slug: campaign.slug,
+    title: campaign.title,
+    subtitle: campaign.subtitle,
+    description: campaign.description,
+    prizeDescription: campaign.prizeDescription,
+    drawRule: campaign.drawRule,
+    status: toCampaignStatus(campaign.status),
+    totalNumbers: campaign.totalNumbers,
+    unitPriceCents: campaign.unitPriceCents,
+    maxNumbersPerOrder: campaign.maxNumbersPerOrder,
+    reservationExpirationMinutes: campaign.reservationExpirationMinutes,
+    pixMode: toPixMode(campaign.pixMode),
+    acceptsCash: campaign.acceptsCash,
+    pixKey: campaign.pixKey,
+    pixReceiverName: campaign.pixReceiverName,
+    pixReceiverCity: campaign.pixReceiverCity,
+    pixGatewayProvider: toPixGatewayProvider(campaign.pixGatewayProvider),
+    hasPixGatewayAccessToken: Boolean(campaign.pixGatewayAccessToken),
+    hasPixGatewayWebhookSecret: Boolean(campaign.pixGatewayWebhookSecret),
+    images: campaign.images.map((img) => ({
+      id: img.id,
+      url: img.url,
+      alt: img.alt,
+      sortOrder: img.sortOrder,
+    })),
+    counters: buildCounters(campaign.totalNumbers, campaign.allocations),
+    createdAt: campaign.createdAt.toISOString(),
+    updatedAt: campaign.updatedAt.toISOString(),
+  };
 }
 
 function normalizeUniqueNumbers(numbers: number[]): number[] {
@@ -311,6 +466,37 @@ export function createCore(deps: CoreDependencies): Core {
   const { prisma } = deps;
   const random = deps.random ?? Math.random;
   const clock = deps.clock ?? (() => new Date());
+
+  async function requireActorOrganizer(
+    actorOrganizerId: string,
+  ): Promise<CoreResult<OrganizerAccount>> {
+    const normalizedId = typeof actorOrganizerId === "string" ? actorOrganizerId.trim() : "";
+    if (!normalizedId) {
+      return fail({
+        code: "UNAUTHORIZED",
+        message: "Sessão de Organizador necessária para esta operação.",
+      });
+    }
+
+    const organizer = await prisma.organizer.findUnique({
+      where: { id: normalizedId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        createdAt: true,
+      },
+    });
+
+    if (!organizer) {
+      return fail({
+        code: "UNAUTHORIZED",
+        message: "Sessão de Organizador inválida ou expirada.",
+      });
+    }
+
+    return { ok: true, data: formatOrganizerAccount(organizer) };
+  }
 
   async function findActiveCampaignForSelection(slug: string) {
     const campaign = await prisma.campaign.findUnique({
@@ -879,6 +1065,389 @@ export function createCore(deps: CoreDependencies): Core {
       }
 
       return formatPublicOrder(order);
+    },
+
+    async authenticateOrganizer(
+      input: AuthenticateOrganizerInput,
+    ): Promise<CoreResult<OrganizerAccount>> {
+      const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+      const password = typeof input.password === "string" ? input.password : "";
+
+      if (!email || !password) {
+        return fail({
+          code: "INVALID_CREDENTIALS",
+          message: "E-mail ou senha inválidos.",
+        });
+      }
+
+      const organizer = await prisma.organizer.findUnique({
+        where: { email },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          passwordHash: true,
+          createdAt: true,
+        },
+      });
+
+      if (!organizer || !verifyPassword(password, organizer.passwordHash)) {
+        return fail({
+          code: "INVALID_CREDENTIALS",
+          message: "E-mail ou senha inválidos.",
+        });
+      }
+
+      return {
+        ok: true,
+        data: formatOrganizerAccount(organizer),
+      };
+    },
+
+    async getOrganizerById(organizerId: string): Promise<OrganizerAccount | null> {
+      const normalizedId = typeof organizerId === "string" ? organizerId.trim() : "";
+      if (!normalizedId) {
+        return null;
+      }
+
+      const organizer = await prisma.organizer.findUnique({
+        where: { id: normalizedId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          createdAt: true,
+        },
+      });
+
+      return organizer ? formatOrganizerAccount(organizer) : null;
+    },
+
+    async listOrganizers(
+      actorOrganizerId: string,
+    ): Promise<CoreResult<OrganizerAccount[]>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const organizers = await prisma.organizer.findMany({
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          createdAt: true,
+        },
+      });
+
+      return {
+        ok: true,
+        data: organizers.map(formatOrganizerAccount),
+      };
+    },
+
+    async createOrganizer(
+      actorOrganizerId: string,
+      input: CreateOrganizerInput,
+    ): Promise<CoreResult<OrganizerAccount>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const validated = validateCreateOrganizerInput(input);
+      if (!validated.ok) {
+        return fail(validated.error);
+      }
+
+      const existing = await prisma.organizer.findUnique({
+        where: { email: validated.data.email },
+        select: { id: true },
+      });
+      if (existing) {
+        return fail({
+          code: "ORGANIZER_EMAIL_EXISTS",
+          message: "Já existe um Organizador cadastrado com este e-mail.",
+        });
+      }
+
+      try {
+        const created = await prisma.organizer.create({
+          data: {
+            name: validated.data.name,
+            email: validated.data.email,
+            passwordHash: hashPassword(validated.data.password),
+          },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            createdAt: true,
+          },
+        });
+
+        return {
+          ok: true,
+          data: formatOrganizerAccount(created),
+        };
+      } catch (error) {
+        if (isUniqueConstraintViolation(error)) {
+          return fail({
+            code: "ORGANIZER_EMAIL_EXISTS",
+            message: "Já existe um Organizador cadastrado com este e-mail.",
+          });
+        }
+        throw error;
+      }
+    },
+
+    async listAdminCampaigns(
+      actorOrganizerId: string,
+    ): Promise<CoreResult<AdminCampaignSummary[]>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      await reconcileExpiredOrdersAtomically(prisma, clock());
+
+      const campaigns = await prisma.campaign.findMany({
+        orderBy: { createdAt: "desc" },
+        include: ADMIN_CAMPAIGN_INCLUDE,
+      });
+
+      return {
+        ok: true,
+        data: campaigns.map(formatAdminCampaignSummary),
+      };
+    },
+
+    async getAdminCampaignById(
+      actorOrganizerId: string,
+      campaignId: string,
+    ): Promise<CoreResult<AdminCampaignDetail>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      await reconcileExpiredOrdersAtomically(prisma, clock());
+
+      const campaign = await prisma.campaign.findUnique({
+        where: { id: campaignId },
+        include: ADMIN_CAMPAIGN_INCLUDE,
+      });
+
+      if (!campaign) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      return {
+        ok: true,
+        data: formatAdminCampaignDetail(campaign),
+      };
+    },
+
+    async createCampaign(
+      actorOrganizerId: string,
+      input: CreateCampaignInput,
+    ): Promise<CoreResult<AdminCampaignDetail>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const validated = validateCampaignInput(input);
+      if (!validated.ok) {
+        return fail(validated.error);
+      }
+      const data = validated.data;
+
+      const existingSlug = await prisma.campaign.findUnique({
+        where: { slug: data.slug },
+        select: { id: true },
+      });
+      if (existingSlug) {
+        return fail({
+          code: "CAMPAIGN_SLUG_EXISTS",
+          message: "Já existe uma Campanha utilizando este slug na URL.",
+        });
+      }
+
+      try {
+        const created = await prisma.campaign.create({
+          data: {
+            title: data.title,
+            slug: data.slug,
+            subtitle: data.subtitle,
+            description: data.description,
+            prizeDescription: data.prizeDescription,
+            drawRule: data.drawRule,
+            status: data.status,
+            totalNumbers: data.totalNumbers,
+            unitPriceCents: data.unitPriceCents,
+            maxNumbersPerOrder: data.maxNumbersPerOrder,
+            reservationExpirationMinutes: data.reservationExpirationMinutes,
+            pixMode: data.pixMode,
+            acceptsCash: data.acceptsCash,
+            pixKey: data.pixKey,
+            pixReceiverName: data.pixReceiverName,
+            pixReceiverCity: data.pixReceiverCity,
+            pixGatewayProvider: data.pixGatewayProvider,
+            pixGatewayAccessToken: data.pixGatewayAccessToken,
+            pixGatewayWebhookSecret: data.pixGatewayWebhookSecret,
+            images: {
+              create: data.images.map((image, sortOrder) => ({
+                url: image.url,
+                alt: image.alt,
+                sortOrder,
+              })),
+            },
+          },
+          include: ADMIN_CAMPAIGN_INCLUDE,
+        });
+
+        return {
+          ok: true,
+          data: formatAdminCampaignDetail(created),
+        };
+      } catch (error) {
+        if (isUniqueConstraintViolation(error)) {
+          return fail({
+            code: "CAMPAIGN_SLUG_EXISTS",
+            message: "Já existe uma Campanha utilizando este slug na URL.",
+          });
+        }
+        throw error;
+      }
+    },
+
+    async updateCampaign(
+      actorOrganizerId: string,
+      campaignId: string,
+      input: UpdateCampaignInput,
+    ): Promise<CoreResult<AdminCampaignDetail>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      try {
+        return await prisma.$transaction(async (tx) => {
+          await reconcileExpiredOrdersInTx(tx, clock());
+
+          const existing = await tx.campaign.findUnique({
+            where: { id: campaignId },
+            select: {
+              id: true,
+              totalNumbers: true,
+              pixGatewayAccessToken: true,
+              pixGatewayWebhookSecret: true,
+            },
+          });
+
+          if (!existing) {
+            return fail<AdminCampaignDetail>({
+              code: "CAMPAIGN_NOT_FOUND",
+              message: "Campanha não encontrada.",
+            });
+          }
+
+          const validated = validateCampaignInput(input, {
+            existingHasAccessToken: Boolean(existing.pixGatewayAccessToken),
+          });
+          if (!validated.ok) {
+            return fail<AdminCampaignDetail>(validated.error);
+          }
+          const data = validated.data;
+
+          const slugConflict = await tx.campaign.findFirst({
+            where: {
+              slug: data.slug,
+              NOT: { id: campaignId },
+            },
+            select: { id: true },
+          });
+          if (slugConflict) {
+            return fail<AdminCampaignDetail>({
+              code: "CAMPAIGN_SLUG_EXISTS",
+              message: "Já existe outra Campanha utilizando este slug na URL.",
+            });
+          }
+
+          const occupiedAggregate = await tx.numberAllocation.aggregate({
+            where: {
+              campaignId,
+              order: {
+                status: { in: ["RESERVED", "PAID"] },
+              },
+            },
+            _max: { number: true },
+          });
+
+          const maxOccupiedNumber = occupiedAggregate._max.number;
+          if (maxOccupiedNumber !== null && data.totalNumbers < maxOccupiedNumber) {
+            const formattedMax = formatNumberLabel(maxOccupiedNumber, existing.totalNumbers);
+            return fail<AdminCampaignDetail>({
+              code: "INVALID_TOTAL_NUMBERS_REDUCTION",
+              message: `Não é possível reduzir para ${data.totalNumbers} Números porque já existe Número reservado ou pago acima desse limite (maior Número ocupado: ${formattedMax}).`,
+            });
+          }
+
+          const updated = await tx.campaign.update({
+            where: { id: campaignId },
+            data: {
+              title: data.title,
+              slug: data.slug,
+              subtitle: data.subtitle,
+              description: data.description,
+              prizeDescription: data.prizeDescription,
+              drawRule: data.drawRule,
+              status: data.status,
+              totalNumbers: data.totalNumbers,
+              unitPriceCents: data.unitPriceCents,
+              maxNumbersPerOrder: data.maxNumbersPerOrder,
+              reservationExpirationMinutes: data.reservationExpirationMinutes,
+              pixMode: data.pixMode,
+              acceptsCash: data.acceptsCash,
+              pixKey: data.pixKey,
+              pixReceiverName: data.pixReceiverName,
+              pixReceiverCity: data.pixReceiverCity,
+              pixGatewayProvider: data.pixGatewayProvider,
+              pixGatewayAccessToken:
+                data.pixGatewayAccessToken ?? existing.pixGatewayAccessToken,
+              pixGatewayWebhookSecret:
+                data.pixGatewayWebhookSecret ?? existing.pixGatewayWebhookSecret,
+              images: {
+                deleteMany: {},
+                create: data.images.map((image, sortOrder) => ({
+                  url: image.url,
+                  alt: image.alt,
+                  sortOrder,
+                })),
+              },
+            },
+            include: ADMIN_CAMPAIGN_INCLUDE,
+          });
+
+          return {
+            ok: true as const,
+            data: formatAdminCampaignDetail(updated),
+          };
+        });
+      } catch (error) {
+        if (isUniqueConstraintViolation(error)) {
+          return fail({
+            code: "CAMPAIGN_SLUG_EXISTS",
+            message: "Já existe outra Campanha utilizando este slug na URL.",
+          });
+        }
+        throw error;
+      }
     },
   };
 }

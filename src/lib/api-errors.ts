@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import type { CoreError, CoreErrorCode } from "@/core/client";
+
+const CORE_ERROR_STATUS_MAP: Partial<Record<CoreErrorCode, number>> = {
+  UNAUTHORIZED: 401,
+  INVALID_CREDENTIALS: 401,
+  CAMPAIGN_NOT_FOUND: 404,
+  CAMPAIGN_NOT_ACTIVE: 409,
+  NUMBERS_UNAVAILABLE: 409,
+  PAYMENT_METHOD_NOT_AVAILABLE: 409,
+  PIX_NOT_CONFIGURED: 409,
+  ORGANIZER_EMAIL_EXISTS: 409,
+  CAMPAIGN_SLUG_EXISTS: 409,
+  INVALID_TOTAL_NUMBERS_REDUCTION: 409,
+};
+
+export function coreErrorResponse(error: CoreError): NextResponse {
+  const status = CORE_ERROR_STATUS_MAP[error.code] ?? 400;
+  return NextResponse.json({ error }, { status });
+}
+
+export function invalidJsonResponse(): NextResponse {
+  return NextResponse.json(
+    {
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Envie os dados em JSON válido.",
+      },
+    },
+    { status: 400 },
+  );
+}
+
+export function internalErrorResponse(message: string): NextResponse {
+  return NextResponse.json(
+    {
+      error: {
+        code: "INTERNAL_ERROR",
+        message,
+      },
+    },
+    { status: 500 },
+  );
+}

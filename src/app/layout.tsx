@@ -43,9 +43,21 @@ export default function RootLayout({
               </span>
               <span>Ação entre Amigos</span>
             </Link>
-            <nav aria-label="Navegação principal" className="text-sm font-medium text-[#4B5D56]">
-              <Link href="/" className="rounded-md px-3 py-1.5 hover:bg-[#F8F9F6] hover:text-[#122620]">
+            <nav
+              aria-label="Navegação principal"
+              className="flex items-center gap-2 text-sm font-medium text-[#4B5D56]"
+            >
+              <Link
+                href="/"
+                className="rounded-md px-3 py-1.5 hover:bg-[#F8F9F6] hover:text-[#122620]"
+              >
                 Campanhas ativas
+              </Link>
+              <Link
+                href="/organizador"
+                className="rounded-md px-3 py-1.5 text-[#4B5D56] hover:bg-[#F8F9F6] hover:text-[#122620]"
+              >
+                Painel do Organizador
               </Link>
             </nav>
           </div>
