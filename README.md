@@ -76,14 +76,32 @@ O schema em `prisma/schema.prisma` usa apenas tipos escalares universais e valor
 
 > **Nota sobre imagens na Vercel:** como o ambiente serverless não persiste arquivos em disco, use o campo **"Adicionar URL"** com links públicos de imagens (PNG/JPG).
 
-## Migração futura para Umbrel / Docker (PostgreSQL próprio)
+## Deploy no Umbrel / Docker (PostgreSQL próprio + HTTPS)
 
-Quando quiser migrar da Vercel + Neon para um servidor próprio (como o Umbrel):
+Ideal quando o servidor já possui domínio HTTPS (ex.: Cloudflare Tunnel apontando para uma porta local):
 
-1. Exporte os dados do Neon com `pg_dump` e restaure no PostgreSQL do Docker com `pg_restore`.
-2. Suba o ambiente completo (app + PostgreSQL + volume persistente para fotos locais em `/app/data/uploads`) com:
+1. Clone o repositório no servidor e crie o arquivo `.env` a partir do modelo Docker:
+
+```bash
+cp .env.docker.example .env
+```
+
+2. Edite o `.env` definindo `POSTGRES_PASSWORD`, `SESSION_SECRET`, `APP_URL` (ex.: `https://acampamento.cronosai.eu`) e `APP_PORT` (ex.: `3080` para não conflitar com a porta 3000).
+3. Suba o banco PostgreSQL e a aplicação (cria as tabelas automaticamente):
 
 ```bash
 docker compose up -d --build
 ```
+
+4. Aponte o túnel/proxy HTTPS para `http://localhost:<APP_PORT>` (ex.: `http://localhost:3080`).
+5. Acesse `/organizador` com `organizador@igreja.local` / `acampamento2026`, troque a senha em **Equipe → Alterar minha senha** e configure a chave Pix real.
+
+> **Backup rápido do banco no Umbrel:**
+>
+> ```bash
+> docker compose exec -T db pg_dump -U postgres acao_entre_amigos > backup.sql
+> ```
+>
+> *(Se estiver migrando dados da Vercel/Neon para o Umbrel, exporte do Neon com `pg_dump` e restaure no container `db` antes de divulgar o novo link.)*
+
 
