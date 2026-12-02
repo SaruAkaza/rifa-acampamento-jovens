@@ -1,3 +1,12 @@
+import type { PaymentMethod } from "./types";
+
+/** Rótulos de exibição dos métodos de pagamento aceitos. */
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  PIX: "Pix",
+  CARD: "Cartão",
+  CASH: "Dinheiro",
+};
+
 /**
  * Formata um Número da Campanha com zeros à esquerda conforme o total configurado.
  */

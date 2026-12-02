@@ -1,4 +1,5 @@
 export {
+  PAYMENT_METHOD_LABELS,
   calculateCardFeeCents,
   formatBasisPointsPercent,
   formatCurrencyBrl,

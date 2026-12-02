@@ -195,7 +195,7 @@ describe("Core — Pagamento com Cartão via Mercado Pago Checkout Pro", () => {
     expect(publicDetail?.acceptsCard).toBe(true);
     expect(publicDetail?.cardFeeBasisPoints).toBe(0);
     expect(publicDetail?.cardMaxInstallments).toBe(12);
-    expect(publicDetail?.goalCents).toBeNull();
+    expect("goalCents" in (publicDetail ?? {})).toBe(false);
     expect(JSON.stringify(publicDetail)).not.toContain("APP_USR-CARD-SECRET-123");
   });
 

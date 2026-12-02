@@ -19,6 +19,9 @@ export async function GET(
   return NextResponse.json({
     status: campaign.status,
     acceptsCash: campaign.acceptsCash,
+    acceptsCard: campaign.acceptsCard,
+    cardFeeBasisPoints: campaign.cardFeeBasisPoints,
+    cardMaxInstallments: campaign.cardMaxInstallments,
     counters: campaign.counters,
     numbers: campaign.numbers,
     winner: campaign.winner,

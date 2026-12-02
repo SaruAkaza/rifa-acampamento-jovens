@@ -1,4 +1,4 @@
-import { formatWhatsappDisplay } from "./format";
+import { PAYMENT_METHOD_LABELS, formatWhatsappDisplay } from "./format";
 import type { PaymentMethod } from "./types";
 
 export interface PaidNumberCsvRow {
@@ -74,11 +74,7 @@ export function buildPaidNumbersCsv(rows: PaidNumberCsvRow[]): string {
       sanitizeCsvTextCell(row.participantName),
       sanitizeCsvTextCell(formatWhatsappDisplay(row.participantWhatsapp)),
       sanitizeCsvTextCell(row.participantEmail ?? ""),
-      row.paymentMethod === "CASH"
-        ? "Dinheiro"
-        : row.paymentMethod === "CARD"
-          ? "Cartão"
-          : "Pix",
+      PAYMENT_METHOD_LABELS[row.paymentMethod],
       formatDateTimeSaoPaulo(row.paidAt),
       sanitizeCsvTextCell(row.orderPublicCode),
     ];

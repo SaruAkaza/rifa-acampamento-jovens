@@ -1306,6 +1306,40 @@ export function createCore(deps: CoreDependencies): Core {
   }
 
   /**
+   * Executa a etapa externa de cobrança/checkout para uma Reserva recém-criada.
+   * Em caso de falha, cancela a Reserva para não prender Números sem pagamento.
+   */
+  async function attachOrderPaymentStep(input: {
+    publicCode: string;
+    logPrefix: string;
+    errorCode: "PIX_GATEWAY_ERROR" | "CARD_GATEWAY_ERROR";
+    errorMessage: string;
+    buildOrderUpdate: () => Promise<{
+      gatewayPaymentId?: string;
+      pixCopyPaste?: string;
+      pixQrCodeDataUrl?: string;
+      checkoutUrl?: string;
+    }>;
+  }): Promise<CoreResult<PublicOrderDetail>> {
+    try {
+      const data = await input.buildOrderUpdate();
+      const updated = await prisma.order.update({
+        where: { publicCode: input.publicCode },
+        data,
+        include: PUBLIC_ORDER_INCLUDE,
+      });
+      return { ok: true, data: formatPublicOrder(updated) };
+    } catch (error) {
+      logger.error(`${input.logPrefix} Falha no Pedido ${input.publicCode}:`, error);
+      await cancelReservationAfterGatewayFailure(input.publicCode);
+      return fail({
+        code: input.errorCode,
+        message: input.errorMessage,
+      });
+    }
+  }
+
+  /**
    * Gera a cobrança dinâmica no gateway para uma Reserva já criada. Se o gateway
    * falhar, a Reserva é cancelada para não travar Números sem forma de pagamento.
    */
@@ -1319,49 +1353,39 @@ export function createCore(deps: CoreDependencies): Core {
     participantEmail: string | null;
     expiresAt: Date;
   }): Promise<CoreResult<PublicOrderDetail>> {
-    try {
-      if (!pixGateway) {
-        throw new Error("Gateway Pix não configurado.");
-      }
-      const charge = await pixGateway.createCharge({
-        credentials: input.credentials,
-        campaignSlug: input.campaignSlug,
-        publicCode: input.publicCode,
-        description: `${input.campaignTitle} — Pedido ${input.publicCode}`,
-        amountCents: input.totalCents,
-        payerName: input.participantName,
-        payerEmail: input.participantEmail,
-        expiresAt: input.expiresAt,
-      });
-      const pixQrCodeDataUrl = await generatePixQrCodeDataUrl(charge.copyPaste);
-
-      const updated = await prisma.order.update({
-        where: { publicCode: input.publicCode },
-        data: {
+    return attachOrderPaymentStep({
+      publicCode: input.publicCode,
+      logPrefix: "[pix]",
+      errorCode: "PIX_GATEWAY_ERROR",
+      errorMessage:
+        "Não foi possível gerar a cobrança Pix agora. Seus Números foram liberados; tente novamente em instantes.",
+      buildOrderUpdate: async () => {
+        if (!pixGateway) {
+          throw new Error("Gateway Pix não configurado.");
+        }
+        const charge = await pixGateway.createCharge({
+          credentials: input.credentials,
+          campaignSlug: input.campaignSlug,
+          publicCode: input.publicCode,
+          description: `${input.campaignTitle} — Pedido ${input.publicCode}`,
+          amountCents: input.totalCents,
+          payerName: input.participantName,
+          payerEmail: input.participantEmail,
+          expiresAt: input.expiresAt,
+        });
+        const pixQrCodeDataUrl = await generatePixQrCodeDataUrl(charge.copyPaste);
+        return {
           gatewayPaymentId: charge.gatewayPaymentId,
           pixCopyPaste: charge.copyPaste,
           pixQrCodeDataUrl,
-        },
-        include: PUBLIC_ORDER_INCLUDE,
-      });
-      return { ok: true, data: formatPublicOrder(updated) };
-    } catch (error) {
-      logger.error(
-        `[pix] Falha ao gerar cobrança dinâmica do Pedido ${input.publicCode}:`,
-        error,
-      );
-      await cancelReservationAfterGatewayFailure(input.publicCode);
-      return fail({
-        code: "PIX_GATEWAY_ERROR",
-        message:
-          "Não foi possível gerar a cobrança Pix agora. Seus Números foram liberados; tente novamente em instantes.",
-      });
-    }
+        };
+      },
+    });
   }
 
   /**
    * Cria a preferência de Checkout Pro para pagamento com Cartão. Em caso de falha
-   * no gateway, cancela a Reserva para não prender os Números sem link de pagamento.
+   * no provedor, cancela a Reserva para não prender os Números sem link de pagamento.
    */
   async function attachCardCheckoutPreference(input: {
     publicCode: string;
@@ -1375,44 +1399,32 @@ export function createCore(deps: CoreDependencies): Core {
     expiresAt: Date;
     returnBaseUrl?: string | null;
   }): Promise<CoreResult<PublicOrderDetail>> {
-    try {
-      if (!pixGateway?.createCardCheckout) {
-        throw new Error("Adaptador de Checkout Pro não configurado.");
-      }
-      const preference = await pixGateway.createCardCheckout({
-        credentials: input.credentials,
-        campaignSlug: input.campaignSlug,
-        campaignTitle: input.campaignTitle,
-        publicCode: input.publicCode,
-        description: `${input.campaignTitle} — Pedido ${input.publicCode}`,
-        amountCents: input.totalCents,
-        maxInstallments: input.maxInstallments,
-        payerName: input.participantName,
-        payerEmail: input.participantEmail,
-        expiresAt: input.expiresAt,
-        returnBaseUrl: input.returnBaseUrl,
-      });
-
-      const updated = await prisma.order.update({
-        where: { publicCode: input.publicCode },
-        data: {
-          checkoutUrl: preference.checkoutUrl,
-        },
-        include: PUBLIC_ORDER_INCLUDE,
-      });
-      return { ok: true, data: formatPublicOrder(updated) };
-    } catch (error) {
-      logger.error(
-        `[cartao] Falha ao gerar Checkout Pro do Pedido ${input.publicCode}:`,
-        error,
-      );
-      await cancelReservationAfterGatewayFailure(input.publicCode);
-      return fail({
-        code: "CARD_GATEWAY_ERROR",
-        message:
-          "Não foi possível iniciar o pagamento com Cartão agora. Seus Números foram liberados; tente novamente em instantes.",
-      });
-    }
+    return attachOrderPaymentStep({
+      publicCode: input.publicCode,
+      logPrefix: "[cartao]",
+      errorCode: "CARD_GATEWAY_ERROR",
+      errorMessage:
+        "Não foi possível iniciar o pagamento com Cartão agora. Seus Números foram liberados; tente novamente em instantes.",
+      buildOrderUpdate: async () => {
+        if (!pixGateway?.createCardCheckout) {
+          throw new Error("Adaptador de Checkout Pro não configurado.");
+        }
+        const preference = await pixGateway.createCardCheckout({
+          credentials: input.credentials,
+          campaignSlug: input.campaignSlug,
+          campaignTitle: input.campaignTitle,
+          publicCode: input.publicCode,
+          description: `${input.campaignTitle} — Pedido ${input.publicCode}`,
+          amountCents: input.totalCents,
+          maxInstallments: input.maxInstallments,
+          payerName: input.participantName,
+          payerEmail: input.participantEmail,
+          expiresAt: input.expiresAt,
+          returnBaseUrl: input.returnBaseUrl,
+        });
+        return { checkoutUrl: preference.checkoutUrl };
+      },
+    });
   }
 
   /** Cancela uma Reserva recém-criada cuja cobrança dinâmica falhou, liberando os Números. */
@@ -1562,7 +1574,6 @@ export function createCore(deps: CoreDependencies): Core {
         acceptsCard: campaign.acceptsCard,
         cardFeeBasisPoints: campaign.cardFeeBasisPoints,
         cardMaxInstallments: campaign.cardMaxInstallments,
-        goalCents: campaign.goalCents,
         images: campaign.images.map((img) => ({
           id: img.id,
           url: img.url,

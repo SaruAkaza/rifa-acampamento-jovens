@@ -115,7 +115,6 @@ export interface PublicCampaignDetail {
   acceptsCard: boolean;
   cardFeeBasisPoints: number;
   cardMaxInstallments: number;
-  goalCents: number | null;
   images: PublicCampaignImage[];
   counters: CampaignCounters;
   numbers: PublicCampaignNumber[];
