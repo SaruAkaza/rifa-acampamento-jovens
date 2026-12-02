@@ -616,4 +616,66 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
     });
     expect(newLogin.ok).toBe(true);
   });
+
+  it("exclui Campanha em cascata e garante que seedInitialData não recria a Campanha demonstrativa após exclusão", async () => {
+    const { core, db } = await setupCoreTest();
+    const firstSeed = await core.seedInitialData();
+    expect(firstSeed.organizerCreated).toBe(true);
+    expect(firstSeed.campaignCreated).toBe(true);
+
+    const login = await core.authenticateOrganizer({
+      email: DEFAULT_ORGANIZER.email,
+      password: DEFAULT_ORGANIZER.passwordPlain,
+    });
+    expect(login.ok).toBe(true);
+    if (!login.ok) return;
+    const actorId = login.data.id;
+
+    const campaigns = await core.listOrganizerCampaigns(actorId);
+    expect(campaigns.ok).toBe(true);
+    if (!campaigns.ok) return;
+    const defaultCampaign = campaigns.data[0];
+
+    const createdOrder = await core.createOrder({
+      campaignSlug: defaultCampaign.slug,
+      numbers: [1, 2],
+      participantName: "Participante Teste",
+      participantWhatsapp: "11995554433",
+      paymentMethod: "PIX",
+    });
+    expect(createdOrder.ok).toBe(true);
+
+    const unauth = await core.deleteCampaign("nao-existe", defaultCampaign.id);
+    expect(unauth.ok).toBe(false);
+    if (!unauth.ok) {
+      expect(unauth.error.code).toBe("UNAUTHORIZED");
+    }
+
+    const notFound = await core.deleteCampaign(actorId, "campanha-inexistente");
+    expect(notFound.ok).toBe(false);
+    if (!notFound.ok) {
+      expect(notFound.error.code).toBe("CAMPAIGN_NOT_FOUND");
+    }
+
+    const deleted = await core.deleteCampaign(actorId, defaultCampaign.id);
+    expect(deleted.ok).toBe(true);
+    if (!deleted.ok) return;
+    expect(deleted.data).toEqual({
+      deletedCampaignId: defaultCampaign.id,
+      slug: "acampamento-de-jovens",
+      title: "Acampamento de Jovens",
+      deletedOrdersCount: 1,
+    });
+
+    expect(await db.prisma.campaign.count()).toBe(0);
+    expect(await db.prisma.campaignImage.count()).toBe(0);
+    expect(await db.prisma.order.count()).toBe(0);
+    expect(await db.prisma.numberAllocation.count()).toBe(0);
+
+    // Chamar seedInitialData novamente após inicialização NÃO recria a Campanha excluída
+    const secondSeed = await core.seedInitialData();
+    expect(secondSeed.organizerCreated).toBe(false);
+    expect(secondSeed.campaignCreated).toBe(false);
+    expect(await db.prisma.campaign.count()).toBe(0);
+  });
 });

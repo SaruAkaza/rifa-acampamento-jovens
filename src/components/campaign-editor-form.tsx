@@ -128,6 +128,11 @@ export function CampaignEditorForm({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingCampaign, setDeletingCampaign] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   function handleTitleChange(nextTitle: string) {
     setTitle(nextTitle);
     if (mode === "create" && !slugTouched) {
@@ -293,8 +298,40 @@ export function CampaignEditorForm({
     }
   }
 
+  async function handleDeleteCampaign() {
+    if (mode !== "edit" || !initialCampaign) {
+      return;
+    }
+
+    setDeleteError(null);
+    setDeletingCampaign(true);
+    try {
+      const response = await fetch(`/api/organizador/campanhas/${initialCampaign.id}`, {
+        method: "DELETE",
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok) {
+        setDeleteError(
+          payload?.error?.message ?? "Não foi possível excluir a Campanha agora.",
+        );
+        return;
+      }
+
+      router.push("/organizador");
+      router.refresh();
+    } catch {
+      setDeleteError("Falha de conexão ao excluir a Campanha.");
+    } finally {
+      setDeletingCampaign(false);
+    }
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <>
+      <form onSubmit={handleSubmit} className="space-y-8">
       {errorMessage ? (
         <div
           role="alert"
@@ -987,5 +1024,91 @@ export function CampaignEditorForm({
         </button>
       </div>
     </form>
+
+    {mode === "edit" && initialCampaign ? (
+      <section className="mt-10 rounded-2xl border border-[#FECACA] bg-[#FEF2F2]/60 p-6 shadow-xs">
+        <h2 className="text-lg font-bold text-[#991B1B]">Zona de Perigo</h2>
+        <p className="mt-1 text-sm text-[#7F1D1D]">
+          Excluir a Campanha remove permanentemente todas as imagens,{" "}
+          <strong>Pedidos</strong>, <strong>Números</strong> reservados/pagos e registros
+          financeiros vinculados a ela. Essa ação não pode ser desfeita.
+        </p>
+
+        {deleteError ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-300 bg-white px-4 py-3 text-sm font-medium text-[#991B1B]"
+          >
+            {deleteError}
+          </div>
+        ) : null}
+
+        {!showDeleteConfirmation ? (
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError(null);
+                setDeleteConfirmText("");
+                setShowDeleteConfirmation(true);
+              }}
+              className="rounded-xl border border-[#FECACA] bg-white px-4 py-2.5 text-sm font-semibold text-[#991B1B] transition-colors hover:bg-[#FEE2E2]"
+            >
+              Excluir Campanha
+            </button>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3 rounded-xl border border-[#FECACA] bg-white p-4">
+            <label
+              htmlFor="confirm-delete-campaign"
+              className="block text-sm font-medium text-[#122620]"
+            >
+              Para confirmar a exclusão de{" "}
+              <strong className="text-[#991B1B]">{initialCampaign.title}</strong>, digite{" "}
+              <code className="rounded bg-[#FEF2F2] px-1.5 py-0.5 font-mono text-xs font-bold text-[#991B1B]">
+                EXCLUIR
+              </code>{" "}
+              abaixo:
+            </label>
+            <input
+              id="confirm-delete-campaign"
+              type="text"
+              value={deleteConfirmText}
+              onChange={(event) => setDeleteConfirmText(event.target.value)}
+              placeholder="EXCLUIR"
+              className="w-full max-w-xs rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2 text-sm text-[#122620] outline-none focus:border-[#991B1B]"
+            />
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={
+                  deletingCampaign ||
+                  deleteConfirmText.trim().toUpperCase() !== "EXCLUIR"
+                }
+                onClick={() => void handleDeleteCampaign()}
+                className="rounded-xl bg-[#991B1B] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#7F1D1D] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deletingCampaign
+                  ? "Excluindo Campanha..."
+                  : "Confirmar exclusão permanente"}
+              </button>
+              <button
+                type="button"
+                disabled={deletingCampaign}
+                onClick={() => {
+                  setShowDeleteConfirmation(false);
+                  setDeleteConfirmText("");
+                  setDeleteError(null);
+                }}
+                className="rounded-xl border border-[#E2E8E2] bg-white px-4 py-2 text-sm font-semibold text-[#4B5D56] hover:bg-[#F8F9F6]"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    ) : null}
+    </>
   );
 }

@@ -58,3 +58,26 @@ export async function PATCH(
     return internalErrorResponse("Não foi possível atualizar a Campanha agora.");
   }
 }
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  const auth = await requireAuthenticatedOrganizerApi();
+  if (!auth.ok) {
+    return auth.response;
+  }
+
+  try {
+    const { id } = await context.params;
+    const core = await getSeededCore();
+    const result = await core.deleteCampaign(auth.organizer.id, id);
+    if (!result.ok) {
+      return coreErrorResponse(result.error);
+    }
+
+    return NextResponse.json({ deleted: result.data }, { status: 200 });
+  } catch {
+    return internalErrorResponse("Não foi possível excluir a Campanha agora.");
+  }
+}

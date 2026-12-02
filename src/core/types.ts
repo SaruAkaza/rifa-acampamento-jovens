@@ -633,6 +633,20 @@ export interface OrganizerDashboard {
   paidOrders: OrganizerDashboardPaidOrderItem[];
 }
 
+export interface DeleteOrderResult {
+  deletedOrderId: string;
+  publicCode: string;
+  campaignId: string;
+  releasedNumbersCount: number;
+}
+
+export interface DeleteCampaignResult {
+  deletedCampaignId: string;
+  slug: string;
+  title: string;
+  deletedOrdersCount: number;
+}
+
 export interface Core {
   seedInitialData(): Promise<SeedResult>;
   listActiveCampaigns(): Promise<PublicCampaignSummary[]>;
@@ -675,6 +689,10 @@ export interface Core {
     campaignId: string,
     input: CampaignMutationInput,
   ): Promise<CoreResult<OrganizerCampaignDetail>>;
+  deleteCampaign(
+    actorOrganizerId: string,
+    campaignId: string,
+  ): Promise<CoreResult<DeleteCampaignResult>>;
   getOrganizerCampaignOrdersPanel(
     actorOrganizerId: string,
     campaignId: string,
@@ -693,6 +711,10 @@ export interface Core {
     actorOrganizerId: string,
     orderId: string,
   ): Promise<CoreResult<OrganizerOrderItem>>;
+  deleteOrder(
+    actorOrganizerId: string,
+    orderId: string,
+  ): Promise<CoreResult<DeleteOrderResult>>;
   sendOrderWhatsappConfirmation(
     actorOrganizerId: string,
     orderId: string,

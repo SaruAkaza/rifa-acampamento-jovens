@@ -67,40 +67,39 @@ export async function seedInitialData(prisma: PrismaClient): Promise<SeedResult>
     organizerCreated = true;
   }
 
-  const existingCampaign = await prisma.campaign.findUnique({
-    where: { slug: DEFAULT_CAMPAIGN.slug },
-  });
-
   let campaignCreated = false;
-  if (!existingCampaign) {
-    await prisma.campaign.create({
-      data: {
-        slug: DEFAULT_CAMPAIGN.slug,
-        title: DEFAULT_CAMPAIGN.title,
-        subtitle: DEFAULT_CAMPAIGN.subtitle,
-        description: DEFAULT_CAMPAIGN.description,
-        prizeDescription: DEFAULT_CAMPAIGN.prizeDescription,
-        drawRule: DEFAULT_CAMPAIGN.drawRule,
-        status: DEFAULT_CAMPAIGN.status,
-        totalNumbers: DEFAULT_CAMPAIGN.totalNumbers,
-        unitPriceCents: DEFAULT_CAMPAIGN.unitPriceCents,
-        maxNumbersPerOrder: DEFAULT_CAMPAIGN.maxNumbersPerOrder,
-        reservationExpirationMinutes: DEFAULT_CAMPAIGN.reservationExpirationMinutes,
-        pixMode: DEFAULT_CAMPAIGN.pixMode,
-        acceptsCash: DEFAULT_CAMPAIGN.acceptsCash,
-        pixKey: DEFAULT_CAMPAIGN.pixKey,
-        pixReceiverName: DEFAULT_CAMPAIGN.pixReceiverName,
-        pixReceiverCity: DEFAULT_CAMPAIGN.pixReceiverCity,
-        images: {
-          create: DEFAULT_CAMPAIGN.images.map((image) => ({
-            url: image.url,
-            alt: image.alt,
-            sortOrder: image.sortOrder,
-          })),
+  if (organizerCreated) {
+    const campaignCount = await prisma.campaign.count();
+    if (campaignCount === 0) {
+      await prisma.campaign.create({
+        data: {
+          slug: DEFAULT_CAMPAIGN.slug,
+          title: DEFAULT_CAMPAIGN.title,
+          subtitle: DEFAULT_CAMPAIGN.subtitle,
+          description: DEFAULT_CAMPAIGN.description,
+          prizeDescription: DEFAULT_CAMPAIGN.prizeDescription,
+          drawRule: DEFAULT_CAMPAIGN.drawRule,
+          status: DEFAULT_CAMPAIGN.status,
+          totalNumbers: DEFAULT_CAMPAIGN.totalNumbers,
+          unitPriceCents: DEFAULT_CAMPAIGN.unitPriceCents,
+          maxNumbersPerOrder: DEFAULT_CAMPAIGN.maxNumbersPerOrder,
+          reservationExpirationMinutes: DEFAULT_CAMPAIGN.reservationExpirationMinutes,
+          pixMode: DEFAULT_CAMPAIGN.pixMode,
+          acceptsCash: DEFAULT_CAMPAIGN.acceptsCash,
+          pixKey: DEFAULT_CAMPAIGN.pixKey,
+          pixReceiverName: DEFAULT_CAMPAIGN.pixReceiverName,
+          pixReceiverCity: DEFAULT_CAMPAIGN.pixReceiverCity,
+          images: {
+            create: DEFAULT_CAMPAIGN.images.map((image) => ({
+              url: image.url,
+              alt: image.alt,
+              sortOrder: image.sortOrder,
+            })),
+          },
         },
-      },
-    });
-    campaignCreated = true;
+      });
+      campaignCreated = true;
+    }
   }
 
   return {

@@ -30,6 +30,8 @@ import type {
   CoreResult,
   CreateOrderInput,
   CreateOrganizerInput,
+  DeleteCampaignResult,
+  DeleteOrderResult,
   DrawRandomWinnerInput,
   ExpireReservationsResult,
   HandlePixWebhookInput,
@@ -2495,6 +2497,55 @@ export function createCore(deps: CoreDependencies): Core {
       }
     },
 
+    async deleteCampaign(
+      actorOrganizerId: string,
+      campaignId: string,
+    ): Promise<CoreResult<DeleteCampaignResult>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedId = typeof campaignId === "string" ? campaignId.trim() : "";
+
+      return prisma.$transaction(async (tx) => {
+        const existing = normalizedId
+          ? await tx.campaign.findUnique({
+              where: { id: normalizedId },
+              select: {
+                id: true,
+                slug: true,
+                title: true,
+                _count: {
+                  select: { orders: true },
+                },
+              },
+            })
+          : null;
+
+        if (!existing) {
+          return fail<DeleteCampaignResult>({
+            code: "CAMPAIGN_NOT_FOUND",
+            message: "Campanha não encontrada.",
+          });
+        }
+
+        await tx.campaign.delete({
+          where: { id: existing.id },
+        });
+
+        return {
+          ok: true as const,
+          data: {
+            deletedCampaignId: existing.id,
+            slug: existing.slug,
+            title: existing.title,
+            deletedOrdersCount: existing._count.orders,
+          },
+        };
+      });
+    },
+
     async getOrganizerCampaignOrdersPanel(
       actorOrganizerId: string,
       campaignId: string,
@@ -2757,6 +2808,78 @@ export function createCore(deps: CoreDependencies): Core {
         return {
           ok: true as const,
           data: formatOrganizerOrder(cancelled),
+        };
+      });
+    },
+
+    async deleteOrder(
+      actorOrganizerId: string,
+      orderId: string,
+    ): Promise<CoreResult<DeleteOrderResult>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedId = typeof orderId === "string" ? orderId.trim() : "";
+
+      return prisma.$transaction(async (tx) => {
+        const existing = normalizedId
+          ? await tx.order.findUnique({
+              where: { id: normalizedId },
+              select: {
+                id: true,
+                publicCode: true,
+                campaignId: true,
+                allocations: {
+                  select: { id: true },
+                },
+                campaign: {
+                  select: {
+                    id: true,
+                    winnerOrderPublicCode: true,
+                  },
+                },
+              },
+            })
+          : null;
+
+        if (!existing) {
+          return fail<DeleteOrderResult>({
+            code: "ORDER_NOT_FOUND",
+            message: "Pedido não encontrado.",
+          });
+        }
+
+        if (existing.campaign.winnerOrderPublicCode === existing.publicCode) {
+          await tx.campaign.update({
+            where: { id: existing.campaignId },
+            data: {
+              winnerNumber: null,
+              winnerParticipantName: null,
+              winnerOrderPublicCode: null,
+              winnerNumberWasPaid: null,
+              winnerDrawMethod: null,
+              winnerDrawnAt: null,
+              winnerDrawnByOrganizerId: null,
+              winnerAuditNote: null,
+              winnerAuditJson: null,
+            },
+          });
+        }
+
+        await tx.order.delete({
+          where: { id: existing.id },
+        });
+
+        return {
+          ok: true as const,
+          data: {
+            deletedOrderId: existing.id,
+            publicCode: existing.publicCode,
+            campaignId: existing.campaignId,
+            releasedNumbersCount: existing.allocations.length,
+          },
         };
       });
     },

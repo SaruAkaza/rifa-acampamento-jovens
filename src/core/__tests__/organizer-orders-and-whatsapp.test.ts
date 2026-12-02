@@ -560,4 +560,77 @@ describe("Core — Painel de Pedidos, Confirmação Manual e WhatsApp em 1 Cliqu
       expect(invalidStatus.error.code).toBe("INVALID_WHATSAPP_STATUS");
     }
   });
+
+  it("exclui permanentemente um Pedido (inclusive Pago), libera os Números para nova Reserva e atualiza painel/dashboard", async () => {
+    const { core, organizer, campaign } = await setupTest();
+
+    const paidOrder = await core.createOrder({
+      campaignSlug: campaign.slug,
+      numbers: [3, 4],
+      participantName: "Teste Exclusao",
+      participantWhatsapp: "11997776655",
+      paymentMethod: "PIX",
+    });
+    expect(paidOrder.ok).toBe(true);
+    if (!paidOrder.ok) return;
+
+    await core.simulatePaymentApproval(paidOrder.data.publicCode);
+
+    const panelBefore = await core.getOrganizerCampaignOrdersPanel(organizer.id, campaign.id);
+    expect(panelBefore.ok).toBe(true);
+    if (!panelBefore.ok) return;
+    expect(panelBefore.data.indicators.totalOrdersCount).toBe(1);
+    expect(panelBefore.data.indicators.counters.paid).toBe(2);
+    const targetOrder = panelBefore.data.orders[0];
+
+    const unauth = await core.deleteOrder("organizador-inexistente", targetOrder.id);
+    expect(unauth.ok).toBe(false);
+    if (!unauth.ok) {
+      expect(unauth.error.code).toBe("UNAUTHORIZED");
+    }
+
+    const notFound = await core.deleteOrder(organizer.id, "pedido-inexistente");
+    expect(notFound.ok).toBe(false);
+    if (!notFound.ok) {
+      expect(notFound.error.code).toBe("ORDER_NOT_FOUND");
+    }
+
+    const deleted = await core.deleteOrder(organizer.id, targetOrder.id);
+    expect(deleted.ok).toBe(true);
+    if (!deleted.ok) return;
+    expect(deleted.data).toEqual({
+      deletedOrderId: targetOrder.id,
+      publicCode: targetOrder.publicCode,
+      campaignId: campaign.id,
+      releasedNumbersCount: 2,
+    });
+
+    expect(await core.getPublicOrderByCode(targetOrder.publicCode)).toBeNull();
+
+    const panelAfter = await core.getOrganizerCampaignOrdersPanel(organizer.id, campaign.id);
+    expect(panelAfter.ok).toBe(true);
+    if (!panelAfter.ok) return;
+    expect(panelAfter.data.orders).toEqual([]);
+    expect(panelAfter.data.indicators.totalOrdersCount).toBe(0);
+    expect(panelAfter.data.indicators.counters.paid).toBe(0);
+    expect(panelAfter.data.indicators.confirmedRevenueCents).toBe(0);
+
+    const dashboardAfter = await core.getOrganizerDashboard(organizer.id, {
+      campaignId: campaign.id,
+    });
+    expect(dashboardAfter.ok).toBe(true);
+    if (!dashboardAfter.ok) return;
+    expect(dashboardAfter.data.kpis.paidOrdersCount).toBe(0);
+    expect(dashboardAfter.data.kpis.confirmedGrossCents).toBe(0);
+
+    // Números 3 e 4 foram liberados e podem ser reservados novamente
+    const reordered = await core.createOrder({
+      campaignSlug: campaign.slug,
+      numbers: [3, 4],
+      participantName: "Novo Participante",
+      participantWhatsapp: "11998887766",
+      paymentMethod: "PIX",
+    });
+    expect(reordered.ok).toBe(true);
+  });
 });
