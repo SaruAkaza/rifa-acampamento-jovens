@@ -39,6 +39,14 @@ function sanitizeBaseName(originalName: string): string {
 export async function saveUploadedCampaignImage(
   file: File,
 ): Promise<{ url: string }> {
+  if (process.env.VERCEL === "1") {
+    throw new UploadValidationError(
+      "UPLOAD_UNAVAILABLE_ON_SERVERLESS",
+      'Upload direto em disco não está disponível na Vercel. Use o campo "Adicionar URL" com um link público de imagem (PNG/JPG).',
+      400,
+    );
+  }
+
   const ext = MIME_TO_EXT[file.type];
   if (!ext) {
     throw new UploadValidationError(

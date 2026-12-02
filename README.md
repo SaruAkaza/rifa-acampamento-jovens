@@ -62,3 +62,28 @@ O schema em `prisma/schema.prisma` usa apenas tipos escalares universais e valor
 1. Altere `provider = "sqlite"` em `prisma/schema.prisma` para `"postgresql"` (ou `"mysql"`).
 2. Atualize `DATABASE_URL` no `.env` com a string de conexão do seu banco.
 3. Rode `npm run db:generate && npm run db:push && npm run db:seed`.
+
+## Deploy gratuito na Vercel + Neon PostgreSQL
+
+1. Suba o repositório para o **GitHub** (pode ser repositório privado).
+2. Crie um projeto gratuito na **Vercel** importando o repositório.
+3. Na aba **Storage** do projeto na Vercel, adicione um banco **Neon Postgres** (plano gratuito — cria `DATABASE_URL` automaticamente).
+4. Em **Settings → Environment Variables**, configure:
+   - `SESSION_SECRET`: uma frase longa e aleatória.
+   - `APP_URL`: a URL pública do seu projeto na Vercel (ex.: `https://sua-rifa.vercel.app`).
+   - *(Opcional)* `RESEND_API_KEY` e `EMAIL_FROM` se quiser envio de e-mail em produção.
+5. Faça o **Deploy** (a Vercel usa `build:vercel` automaticamente para trocar o Prisma para PostgreSQL e criar as tabelas) e acesse `/organizador` com `organizador@igreja.local` / `acampamento2026` para trocar a senha e editar a **Campanha** real.
+
+> **Nota sobre imagens na Vercel:** como o ambiente serverless não persiste arquivos em disco, use o campo **"Adicionar URL"** com links públicos de imagens (PNG/JPG).
+
+## Migração futura para Umbrel / Docker (PostgreSQL próprio)
+
+Quando quiser migrar da Vercel + Neon para um servidor próprio (como o Umbrel):
+
+1. Exporte os dados do Neon com `pg_dump` e restaure no PostgreSQL do Docker com `pg_restore`.
+2. Suba o ambiente completo (app + PostgreSQL + volume persistente para fotos locais em `/app/data/uploads`) com:
+
+```bash
+docker compose up -d --build
+```
+
