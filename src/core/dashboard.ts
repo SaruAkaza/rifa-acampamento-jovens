@@ -1,6 +1,8 @@
 import { formatNumberLabel } from "./format";
+import { matchesOrderSearchQuery } from "./search";
 import type {
   CampaignStatus,
+  OrderStatus,
   OrganizerDashboard,
   OrganizerDashboardCampaignOption,
   OrganizerDashboardDailyPoint,
@@ -39,7 +41,7 @@ export interface DashboardOrderRow {
   participantName: string;
   participantWhatsapp: string;
   paymentMethod: PaymentMethod;
-  status: "RESERVED" | "PAID" | "EXPIRED" | "CANCELLED";
+  status: OrderStatus;
   cardFeeCents: number;
   totalCents: number;
   numbers: number[];
@@ -57,59 +59,12 @@ function formatSaoPauloDateKey(date: Date): { dateKey: string; label: string } {
   return { dateKey, label: `${day}/${month}` };
 }
 
-function normalizeTextForSearch(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-function matchesPaidOrderSearch(
-  order: OrganizerDashboardPaidOrderItem,
-  search: string | undefined,
-): boolean {
-  const rawSearch = search?.trim() ?? "";
-  if (!rawSearch) {
-    return true;
+function normalizeDateFilter(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") {
+    return null;
   }
-
-  const normalizedQuery = normalizeTextForSearch(rawSearch);
-  if (
-    normalizeTextForSearch(order.participantName).includes(normalizedQuery) ||
-    normalizeTextForSearch(order.campaignTitle).includes(normalizedQuery)
-  ) {
-    return true;
-  }
-
-  const isDigitsOnly = /^\d+$/.test(rawSearch);
-  if (!isDigitsOnly && order.publicCode.toLowerCase().includes(normalizedQuery)) {
-    return true;
-  }
-
-  if (isDigitsOnly) {
-    const targetNumber = Number.parseInt(rawSearch, 10);
-    if (order.numbers.some((item) => item.number === targetNumber)) {
-      return true;
-    }
-  }
-
-  const queryDigits = rawSearch.replace(/\D/g, "");
-  if (queryDigits.length >= 4) {
-    const normalizedPhoneDigits =
-      (queryDigits.length === 12 || queryDigits.length === 13) &&
-      queryDigits.startsWith("55")
-        ? queryDigits.slice(2)
-        : queryDigits;
-    if (
-      order.participantWhatsapp.includes(queryDigits) ||
-      order.participantWhatsapp.includes(normalizedPhoneDigits)
-    ) {
-      return true;
-    }
-  }
-
-  return false;
+  const trimmed = raw.trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
 }
 
 export function buildOrganizerDashboardData(params: {
@@ -117,7 +72,12 @@ export function buildOrganizerDashboardData(params: {
   selectedCampaignId: string | null;
   orders: DashboardOrderRow[];
   search?: string;
+  dateFrom?: string | null;
+  dateTo?: string | null;
 }): OrganizerDashboard {
+  const dateFrom = normalizeDateFilter(params.dateFrom);
+  const dateTo = normalizeDateFilter(params.dateTo);
+
   const campaignOptions: OrganizerDashboardCampaignOption[] = params.allCampaigns.map(
     (campaign) => ({
       id: campaign.id,
@@ -138,17 +98,20 @@ export function buildOrganizerDashboardData(params: {
     0,
   );
 
-  const campaignsWithGoal = scopedCampaigns.filter(
-    (campaign) => campaign.goalCents !== null,
+  const campaignsWithGoalIds = new Set(
+    scopedCampaigns
+      .filter((campaign) => campaign.goalCents !== null)
+      .map((campaign) => campaign.id),
   );
   const goalCents =
-    campaignsWithGoal.length > 0
-      ? campaignsWithGoal.reduce((sum, campaign) => sum + (campaign.goalCents ?? 0), 0)
+    campaignsWithGoalIds.size > 0
+      ? scopedCampaigns.reduce((sum, campaign) => sum + (campaign.goalCents ?? 0), 0)
       : null;
 
   let confirmedGrossCents = 0;
   let confirmedNetCents = 0;
   let confirmedCardFeeCents = 0;
+  let goalAchievedCents = 0;
   let pendingReservedCents = 0;
   let pendingReservedOrdersCount = 0;
   let paidOrdersCount = 0;
@@ -196,6 +159,17 @@ export function buildOrganizerDashboardData(params: {
   const allPaidOrders: OrganizerDashboardPaidOrderItem[] = [];
 
   for (const order of params.orders) {
+    const referenceDate =
+      order.status === "PAID" ? (order.paidAt ?? order.createdAt) : order.createdAt;
+    const { dateKey, label } = formatSaoPauloDateKey(referenceDate);
+
+    if (dateFrom && dateKey < dateFrom) {
+      continue;
+    }
+    if (dateTo && dateKey > dateTo) {
+      continue;
+    }
+
     if (order.status === "RESERVED") {
       pendingReservedOrdersCount += 1;
       pendingReservedCents += order.totalCents;
@@ -214,16 +188,17 @@ export function buildOrganizerDashboardData(params: {
     const cardFeeCents = order.cardFeeCents;
     const subtotalCents = order.totalCents - cardFeeCents;
     const quantity = order.numbers.length;
-    const effectivePaidAt = order.paidAt ?? order.createdAt;
-    const paidAtIso = effectivePaidAt.toISOString();
+    const paidAtIso = referenceDate.toISOString();
 
     paidOrdersCount += 1;
     paidNumbersCount += quantity;
     confirmedGrossCents += order.totalCents;
     confirmedCardFeeCents += cardFeeCents;
     confirmedNetCents += subtotalCents;
+    if (campaignsWithGoalIds.has(order.campaignId)) {
+      goalAchievedCents += subtotalCents;
+    }
 
-    const { dateKey, label } = formatSaoPauloDateKey(effectivePaidAt);
     const existingDay = dailyMap.get(dateKey);
     if (existingDay) {
       existingDay.revenueCents += order.totalCents;
@@ -252,7 +227,7 @@ export function buildOrganizerDashboardData(params: {
       methodStats.cardFeeCents += cardFeeCents;
     }
 
-    const paidAtMs = effectivePaidAt.getTime();
+    const paidAtMs = referenceDate.getTime();
     const existingSupporter = supportersMap.get(order.participantWhatsapp);
     if (existingSupporter) {
       existingSupporter.ordersCount += 1;
@@ -300,19 +275,19 @@ export function buildOrganizerDashboardData(params: {
     });
   }
 
-  const resolvedDenominator =
+  const finalizedOrdersCount =
     paidOrdersCount + expiredOrdersCount + cancelledOrdersCount;
   const conversionRatePercent =
-    resolvedDenominator > 0
-      ? roundToOneDecimal((paidOrdersCount / resolvedDenominator) * 100)
+    finalizedOrdersCount > 0
+      ? roundToOneDecimal((paidOrdersCount / finalizedOrdersCount) * 100)
       : null;
 
   const averageTicketCents =
-    paidOrdersCount > 0 ? Math.round(confirmedGrossCents / paidOrdersCount) : 0;
+    paidOrdersCount > 0 ? Math.round(confirmedNetCents / paidOrdersCount) : 0;
 
   const goalProgressPercent =
     goalCents !== null && goalCents > 0
-      ? roundToOneDecimal((confirmedNetCents / goalCents) * 100)
+      ? roundToOneDecimal((goalAchievedCents / goalCents) * 100)
       : null;
 
   const dailySeries = [...dailyMap.values()].sort((a, b) =>
@@ -323,9 +298,11 @@ export function buildOrganizerDashboardData(params: {
     (method) => {
       const stats = paymentMethodMap.get(method)!;
       const sharePercent =
-        confirmedGrossCents > 0
-          ? roundToOneDecimal((stats.totalCents / confirmedGrossCents) * 100)
-          : 0;
+        confirmedNetCents > 0
+          ? roundToOneDecimal((stats.netCents / confirmedNetCents) * 100)
+          : confirmedGrossCents > 0
+            ? roundToOneDecimal((stats.totalCents / confirmedGrossCents) * 100)
+            : 0;
       return {
         method,
         ordersCount: stats.ordersCount,
@@ -350,8 +327,8 @@ export function buildOrganizerDashboardData(params: {
       lastPaidAt: supporter.lastPaidAt,
     }))
     .sort((a, b) => {
-      if (b.totalPaidCents !== a.totalPaidCents) {
-        return b.totalPaidCents - a.totalPaidCents;
+      if (b.netPaidCents !== a.netPaidCents) {
+        return b.netPaidCents - a.netPaidCents;
       }
       if (b.numbersCount !== a.numbersCount) {
         return b.numbersCount - a.numbersCount;
@@ -364,7 +341,7 @@ export function buildOrganizerDashboardData(params: {
   );
 
   const filteredPaidOrders = allPaidOrders.filter((order) =>
-    matchesPaidOrderSearch(order, params.search),
+    matchesOrderSearchQuery(order, params.search),
   );
 
   const kpis: OrganizerDashboardKpis = {
@@ -382,6 +359,7 @@ export function buildOrganizerDashboardData(params: {
     averageTicketCents,
     conversionRatePercent,
     goalCents,
+    goalAchievedCents,
     goalProgressPercent,
     uniqueSupportersCount: supportersMap.size,
   };

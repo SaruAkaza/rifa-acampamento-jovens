@@ -2,6 +2,7 @@ import { createHash, randomInt } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { buildPaidNumbersCsv } from "./csv";
 import { buildOrganizerDashboardData } from "./dashboard";
+import { matchesOrderSearchQuery } from "./search";
 import {
   reconcileExpiredOrdersAtomically,
   reconcileExpiredOrdersInTx,
@@ -322,14 +323,6 @@ function formatOrganizerCampaignWinner(
   };
 }
 
-function normalizeSearchText(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
 function matchesOrganizerOrderFilter(
   order: OrganizerOrderItem,
   filter?: OrganizerCampaignOrdersFilter,
@@ -350,43 +343,15 @@ function matchesOrganizerOrderFilter(
     return false;
   }
 
-  const rawSearch = filter.search?.trim() ?? "";
-  if (!rawSearch) {
-    return true;
-  }
-
-  const normalizedQuery = normalizeSearchText(rawSearch);
-  if (normalizeSearchText(order.participantName).includes(normalizedQuery)) {
-    return true;
-  }
-
-  const isDigitsOnly = /^\d+$/.test(rawSearch);
-  if (!isDigitsOnly && order.publicCode.toLowerCase().includes(normalizedQuery)) {
-    return true;
-  }
-
-  if (isDigitsOnly) {
-    const targetNumber = Number.parseInt(rawSearch, 10);
-    if (order.numbers.some((item) => item.number === targetNumber)) {
-      return true;
-    }
-  }
-
-  const queryDigits = rawSearch.replace(/\D/g, "");
-  if (queryDigits.length >= 4) {
-    const normalizedPhoneDigits =
-      (queryDigits.length === 12 || queryDigits.length === 13) && queryDigits.startsWith("55")
-        ? queryDigits.slice(2)
-        : queryDigits;
-    if (
-      order.participantWhatsapp.includes(queryDigits) ||
-      order.participantWhatsapp.includes(normalizedPhoneDigits)
-    ) {
-      return true;
-    }
-  }
-
-  return false;
+  return matchesOrderSearchQuery(
+    {
+      participantName: order.participantName,
+      participantWhatsapp: order.participantWhatsapp,
+      publicCode: order.publicCode,
+      numbers: order.numbers,
+    },
+    filter.search,
+  );
 }
 
 function formatOrganizerOrder(
@@ -2697,6 +2662,8 @@ export function createCore(deps: CoreDependencies): Core {
           paidAt: order.paidAt,
         })),
         search: filter?.search,
+        dateFrom: filter?.dateFrom,
+        dateTo: filter?.dateTo,
       });
 
       return { ok: true, data: dashboard };

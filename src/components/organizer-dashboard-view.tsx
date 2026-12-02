@@ -37,6 +37,8 @@ function formatPercentPtBr(value: number): string {
 function buildDashboardQueryString(
   campaignId: string | null,
   search: string,
+  dateFrom: string,
+  dateTo: string,
 ): string {
   const params = new URLSearchParams();
   if (campaignId) {
@@ -44,6 +46,12 @@ function buildDashboardQueryString(
   }
   if (search.trim()) {
     params.set("search", search.trim());
+  }
+  if (dateFrom) {
+    params.set("dateFrom", dateFrom);
+  }
+  if (dateTo) {
+    params.set("dateTo", dateTo);
   }
   return params.toString();
 }
@@ -181,8 +189,11 @@ export function OrganizerDashboardView({
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(
     initialDashboard.selectedCampaignId ?? "",
   );
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [search, setSearch] = useState("");
   const [chartMetric, setChartMetric] = useState<ChartMetric>("revenue");
+  const [showAllSupporters, setShowAllSupporters] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -190,7 +201,12 @@ export function OrganizerDashboardView({
   const requestIdRef = useRef(0);
 
   const fetchDashboard = useCallback(
-    async (campaignIdValue: string, searchValue: string) => {
+    async (
+      campaignIdValue: string,
+      searchValue: string,
+      fromValue: string,
+      toValue: string,
+    ) => {
       const currentRequestId = ++requestIdRef.current;
       setLoading(true);
       setErrorMessage(null);
@@ -198,6 +214,8 @@ export function OrganizerDashboardView({
         const qs = buildDashboardQueryString(
           campaignIdValue || null,
           searchValue,
+          fromValue,
+          toValue,
         );
         const url = `/api/organizador/dashboard${qs ? `?${qs}` : ""}`;
         const response = await fetch(url, { cache: "no-store" });
@@ -237,26 +255,29 @@ export function OrganizerDashboardView({
       return;
     }
     const timer = setTimeout(() => {
-      void fetchDashboard(selectedCampaignId, search);
+      void fetchDashboard(selectedCampaignId, search, dateFrom, dateTo);
     }, 220);
     return () => clearTimeout(timer);
-  }, [selectedCampaignId, search, fetchDashboard]);
+  }, [selectedCampaignId, search, dateFrom, dateTo, fetchDashboard]);
 
   const { kpis } = dashboard;
   const selectedCampaign = dashboard.campaigns.find(
     (c) => c.id === (selectedCampaignId || null),
   );
-  const resolvedOrdersCount =
+  const finalizedOrdersCount =
     kpis.paidOrdersCount + kpis.expiredOrdersCount + kpis.cancelledOrdersCount;
   const goalBarWidth =
     kpis.goalProgressPercent !== null
       ? Math.min(100, Math.max(0, kpis.goalProgressPercent))
       : 0;
+  const visibleSupporters = showAllSupporters
+    ? dashboard.topSupporters
+    : dashboard.topSupporters.slice(0, 12);
 
   return (
     <div className="space-y-8">
-      {/* Cabeçalho e seletor de Campanha */}
-      <header className="flex flex-col gap-4 rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs sm:flex-row sm:items-end sm:justify-between">
+      {/* Cabeçalho e seletor de Campanha e Período */}
+      <header className="flex flex-col gap-4 rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-[#166534]">
             Visão da Liderança e Tesouraria
@@ -266,43 +287,93 @@ export function OrganizerDashboardView({
           </h1>
           <p className="mt-1 text-sm text-[#4B5D56]">
             Acompanhe arrecadação confirmada, progresso da meta, meios de pagamento,
-            apoiadores e compradores pagos.
+            apoiadores e Participantes pagos.
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:min-w-[300px]">
-          <label
-            htmlFor="dashboard-campaign-filter"
-            className="text-xs font-semibold text-[#122620]"
-          >
-            Escopo do Dashboard
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              id="dashboard-campaign-filter"
-              value={selectedCampaignId}
-              onChange={(event) => {
-                setSelectedCampaignId(event.target.value);
-              }}
-              className="flex-1 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-3 py-2.5 text-sm font-medium text-[#122620] focus:border-[#166534] focus:outline-none"
+        <div className="flex flex-col gap-3 sm:min-w-[360px]">
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="dashboard-campaign-filter"
+              className="text-xs font-semibold text-[#122620]"
             >
-              <option value="">Todas as Campanhas ({dashboard.campaigns.length})</option>
-              {dashboard.campaigns.map((campaign) => (
-                <option key={campaign.id} value={campaign.id}>
-                  {campaign.title} ({CAMPAIGN_STATUS_LABEL[campaign.status]})
-                </option>
-              ))}
-            </select>
+              Escopo do Dashboard
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                id="dashboard-campaign-filter"
+                value={selectedCampaignId}
+                onChange={(event) => {
+                  setSelectedCampaignId(event.target.value);
+                }}
+                className="flex-1 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-3 py-2 text-sm font-medium text-[#122620] focus:border-[#166534] focus:outline-none"
+              >
+                <option value="">Todas as Campanhas ({dashboard.campaigns.length})</option>
+                {dashboard.campaigns.map((campaign) => (
+                  <option key={campaign.id} value={campaign.id}>
+                    {campaign.title} ({CAMPAIGN_STATUS_LABEL[campaign.status]})
+                  </option>
+                ))}
+              </select>
 
-            <button
-              type="button"
-              onClick={() => void fetchDashboard(selectedCampaignId, search)}
-              disabled={loading}
-              className="inline-flex items-center justify-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2.5 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6] disabled:opacity-60"
-            >
-              {loading ? "Atualizando..." : "Atualizar"}
-            </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void fetchDashboard(selectedCampaignId, search, dateFrom, dateTo)
+                }
+                disabled={loading}
+                className="inline-flex items-center justify-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6] disabled:opacity-60"
+              >
+                {loading ? "Atualizando..." : "Atualizar"}
+              </button>
+            </div>
           </div>
+
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex-1">
+              <label
+                htmlFor="dashboard-date-from"
+                className="block text-[11px] font-semibold text-[#4B5D56]"
+              >
+                De (Brasília)
+              </label>
+              <input
+                id="dashboard-date-from"
+                type="date"
+                value={dateFrom}
+                onChange={(event) => setDateFrom(event.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-2.5 py-1.5 text-xs text-[#122620] focus:border-[#166534] focus:outline-none"
+              />
+            </div>
+            <div className="flex-1">
+              <label
+                htmlFor="dashboard-date-to"
+                className="block text-[11px] font-semibold text-[#4B5D56]"
+              >
+                Até (Brasília)
+              </label>
+              <input
+                id="dashboard-date-to"
+                type="date"
+                value={dateTo}
+                onChange={(event) => setDateTo(event.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-2.5 py-1.5 text-xs text-[#122620] focus:border-[#166534] focus:outline-none"
+              />
+            </div>
+            {dateFrom || dateTo ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+                className="rounded-xl border border-[#E2E8E2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5D56] hover:bg-[#F8F9F6] hover:text-[#122620]"
+              >
+                Limpar período
+              </button>
+            ) : null}
+          </div>
+
           {selectedCampaign ? (
             <div className="flex items-center gap-3 text-xs text-[#4B5D56]">
               <Link
@@ -326,7 +397,10 @@ export function OrganizerDashboardView({
       ) : null}
 
       {/* Cartões de KPI */}
-      <section aria-label="Indicadores Financeiros e Operacionais" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label="Indicadores Financeiros e Operacionais"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <article className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5D56]">
             Arrecadação Confirmada
@@ -363,7 +437,7 @@ export function OrganizerDashboardView({
                 />
               </div>
               <p className="mt-2 text-xs text-[#4B5D56]">
-                {formatCurrencyBrl(kpis.confirmedNetCents)} de{" "}
+                {formatCurrencyBrl(kpis.goalAchievedCents)} de{" "}
                 {formatCurrencyBrl(kpis.goalCents)}
               </p>
             </>
@@ -407,7 +481,9 @@ export function OrganizerDashboardView({
           <p className="mt-2 tabular-nums text-2xl font-bold text-[#122620]">
             {formatCurrencyBrl(kpis.averageTicketCents)}
           </p>
-          <p className="mt-1 text-xs text-[#4B5D56]">Valor médio por Pedido pago</p>
+          <p className="mt-1 text-xs text-[#4B5D56]">
+            Valor médio líquido por Pedido pago
+          </p>
           <div className="mt-2 rounded-lg bg-[#F8F9F6] px-2.5 py-1.5 text-xs text-[#122620]">
             <span className="font-semibold">
               Conversão:{" "}
@@ -416,7 +492,7 @@ export function OrganizerDashboardView({
                 : "—"}
             </span>
             <span className="block text-[#4B5D56]">
-              {resolvedOrdersCount > 0
+              {finalizedOrdersCount > 0
                 ? `${kpis.paidOrdersCount} pagos vs. ${kpis.expiredOrdersCount} expirados e ${kpis.cancelledOrdersCount} cancelados`
                 : "Sem Pedidos finalizados ainda"}
             </span>
@@ -472,7 +548,7 @@ export function OrganizerDashboardView({
         >
           <h2 className="text-lg font-bold text-[#122620]">Formas de Pagamento</h2>
           <p className="mt-0.5 text-xs text-[#4B5D56]">
-            Distribuição dos Pedidos confirmados entre Pix, Cartão e Dinheiro.
+            Distribuição líquida dos Pedidos confirmados entre Pix, Cartão e Dinheiro.
           </p>
 
           <div className="mt-5 space-y-4">
@@ -488,7 +564,7 @@ export function OrganizerDashboardView({
                     {PAYMENT_METHOD_LABELS[item.method]}
                   </span>
                   <span className="tabular-nums text-sm font-bold text-[#122620]">
-                    {formatCurrencyBrl(item.totalCents)}
+                    {formatCurrencyBrl(item.netCents)}
                   </span>
                 </div>
 
@@ -510,8 +586,8 @@ export function OrganizerDashboardView({
                 </div>
                 {item.cardFeeCents > 0 ? (
                   <p className="mt-1 text-[11px] text-[#0369A1]">
-                    Líquido: {formatCurrencyBrl(item.netCents)} + Taxa:{" "}
-                    {formatCurrencyBrl(item.cardFeeCents)}
+                    Bruto cobrado: {formatCurrencyBrl(item.totalCents)} (inclui{" "}
+                    {formatCurrencyBrl(item.cardFeeCents)} de taxa)
                   </p>
                 ) : null}
               </div>
@@ -535,10 +611,23 @@ export function OrganizerDashboardView({
               adquiridos.
             </p>
           </div>
-          <span className="rounded-full bg-[#E8F5EC] px-3 py-1 text-xs font-semibold text-[#166534]">
-            {dashboard.topSupporters.length} Participante
-            {dashboard.topSupporters.length === 1 ? "" : "s"}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-[#E8F5EC] px-3 py-1 text-xs font-semibold text-[#166534]">
+              {dashboard.topSupporters.length} Participante
+              {dashboard.topSupporters.length === 1 ? "" : "s"}
+            </span>
+            {dashboard.topSupporters.length > 12 ? (
+              <button
+                type="button"
+                onClick={() => setShowAllSupporters((prev) => !prev)}
+                className="rounded-full border border-[#E2E8E2] bg-white px-3 py-1 text-xs font-semibold text-[#122620] hover:bg-[#F8F9F6]"
+              >
+                {showAllSupporters
+                  ? "Mostrar top 12"
+                  : `Ver todos (${dashboard.topSupporters.length})`}
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {dashboard.topSupporters.length === 0 ? (
@@ -547,7 +636,7 @@ export function OrganizerDashboardView({
           </p>
         ) : (
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {dashboard.topSupporters.slice(0, 12).map((supporter, index) => (
+            {visibleSupporters.map((supporter, index) => (
               <article
                 key={supporter.participantWhatsapp}
                 className="flex items-start justify-between gap-3 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-4"
@@ -575,7 +664,7 @@ export function OrganizerDashboardView({
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="tabular-nums text-sm font-bold text-[#166534]">
-                    {formatCurrencyBrl(supporter.totalPaidCents)}
+                    {formatCurrencyBrl(supporter.netPaidCents)}
                   </p>
                   <p className="mt-0.5 text-[11px] text-[#4B5D56]">
                     Último: {formatDateTimeBr(supporter.lastPaidAt)}
@@ -587,9 +676,9 @@ export function OrganizerDashboardView({
         )}
       </section>
 
-      {/* Tabela pesquisável de compradores pagos */}
+      {/* Tabela pesquisável de Participantes pagos */}
       <section
-        aria-label="Compradores Pagos"
+        aria-label="Participantes Pagos"
         className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -603,11 +692,11 @@ export function OrganizerDashboardView({
           </div>
 
           <div className="w-full sm:max-w-xs">
-            <label htmlFor="dashboard-buyer-search" className="sr-only">
-              Pesquisar compradores pagos
+            <label htmlFor="dashboard-participant-search" className="sr-only">
+              Pesquisar Participantes pagos
             </label>
             <input
-              id="dashboard-buyer-search"
+              id="dashboard-participant-search"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}

@@ -542,6 +542,8 @@ export interface WhatsappConfirmationResult {
 export interface OrganizerDashboardFilter {
   campaignId?: string | null;
   search?: string;
+  dateFrom?: string | null;
+  dateTo?: string | null;
 }
 
 export interface OrganizerDashboardCampaignOption {
@@ -568,6 +570,7 @@ export interface OrganizerDashboardKpis {
   averageTicketCents: number;
   conversionRatePercent: number | null;
   goalCents: number | null;
+  goalAchievedCents: number;
   goalProgressPercent: number | null;
   uniqueSupportersCount: number;
 }

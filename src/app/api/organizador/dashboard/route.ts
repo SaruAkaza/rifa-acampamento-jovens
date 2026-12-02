@@ -13,11 +13,15 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const campaignId = searchParams.get("campaignId")?.trim() || undefined;
     const search = searchParams.get("search")?.trim() || undefined;
+    const dateFrom = searchParams.get("dateFrom")?.trim() || undefined;
+    const dateTo = searchParams.get("dateTo")?.trim() || undefined;
 
     const core = await getSeededCore();
     const result = await core.getOrganizerDashboard(auth.organizer.id, {
       campaignId,
       search,
+      dateFrom,
+      dateTo,
     });
 
     if (!result.ok) {

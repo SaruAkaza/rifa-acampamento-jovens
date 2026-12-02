@@ -64,6 +64,7 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
       averageTicketCents: 0,
       conversionRatePercent: null,
       goalCents: null,
+      goalAchievedCents: 0,
       goalProgressPercent: null,
       uniqueSupportersCount: 0,
     });
@@ -219,7 +220,7 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
     // 1 expirado, 1 cancelado, 1 reserva ativa (4000)
     // Conversão = 2 / (2 + 1 + 1) = 50%
     // Meta = 10000, líquido = 6000 -> 60%
-    // Ticket médio = 6200 / 2 = 3100
+    // Ticket médio líquido = 6000 / 2 = 3000
     expect(dashboardRes.data.selectedCampaignId).toBe(campaign.id);
     expect(dashboardRes.data.kpis).toEqual({
       confirmedGrossCents: 6200,
@@ -233,9 +234,10 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
       paidNumbersCount: 3,
       reservedNumbersCount: 2,
       totalNumbersCapacity: 50,
-      averageTicketCents: 3100,
+      averageTicketCents: 3000,
       conversionRatePercent: 50,
       goalCents: 10000,
+      goalAchievedCents: 6000,
       goalProgressPercent: 60,
       uniqueSupportersCount: 2,
     });
@@ -355,8 +357,8 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
       },
     ]);
 
-    // Total bruto: 2000 + 3300 + 5000 = 10300
-    // Pix: 2000 / 10300 = 19.4% | Cartão: 3300 / 10300 = 32.0% | Dinheiro: 5000 / 10300 = 48.5%
+    // Total líquido: 2000 + 3000 + 5000 = 10000 (reconcilia com confirmedNetCents e gráfico)
+    // Pix: 2000 / 10000 = 20% | Cartão: 3000 / 10000 = 30% | Dinheiro: 5000 / 10000 = 50%
     expect(dashboardRes.data.paymentMethods).toEqual([
       {
         method: "PIX",
@@ -365,7 +367,7 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
         totalCents: 2000,
         netCents: 2000,
         cardFeeCents: 0,
-        sharePercent: 19.4,
+        sharePercent: 20,
       },
       {
         method: "CARD",
@@ -374,7 +376,7 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
         totalCents: 3300,
         netCents: 3000,
         cardFeeCents: 300,
-        sharePercent: 32,
+        sharePercent: 30,
       },
       {
         method: "CASH",
@@ -383,12 +385,25 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
         totalCents: 5000,
         netCents: 5000,
         cardFeeCents: 0,
-        sharePercent: 48.5,
+        sharePercent: 50,
       },
     ]);
+
+    // Filtro por período em Brasília (apenas 09/05)
+    const onlyDay9 = await core.getOrganizerDashboard(organizer.id, {
+      campaignId: campaign.id,
+      dateFrom: "2026-05-09",
+      dateTo: "2026-05-09",
+    });
+    expect(onlyDay9.ok).toBe(true);
+    if (!onlyDay9.ok) return;
+    expect(onlyDay9.data.kpis.confirmedNetCents).toBe(2000);
+    expect(onlyDay9.data.kpis.paidOrdersCount).toBe(1);
+    expect(onlyDay9.data.dailySeries).toHaveLength(1);
+    expect(onlyDay9.data.dailySeries[0]?.date).toBe("2026-05-09");
   });
 
-  it("consolida ranking por Participante, pesquisa compradores pagos sem distorcer KPIs e isola escopo global vs. Campanha", async () => {
+  it("consolida ranking por Participante, pesquisa Participantes pagos sem distorcer KPIs e isola escopo global vs. Campanha", async () => {
     let now = new Date("2026-06-01T14:00:00.000Z");
     let seed = 0;
     const { core, organizer } = await setupTest({
@@ -554,7 +569,7 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
     if (!searchWhatsappRes.ok) return;
     expect(searchWhatsappRes.data.paidOrders).toHaveLength(2);
 
-    // Filtro por Campanha Alfa isola indicadores, meta, ranking e compradores
+    // Filtro por Campanha Alfa isola indicadores, meta, ranking e Participantes
     const alfaRes = await core.getOrganizerDashboard(organizer.id, {
       campaignId: campA.data.id,
     });
@@ -562,6 +577,7 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
     if (!alfaRes.ok) return;
     expect(alfaRes.data.kpis.confirmedGrossCents).toBe(7500);
     expect(alfaRes.data.kpis.goalCents).toBe(6000);
+    expect(alfaRes.data.kpis.goalAchievedCents).toBe(7500);
     expect(alfaRes.data.kpis.goalProgressPercent).toBe(125);
     expect(alfaRes.data.kpis.totalNumbersCapacity).toBe(20);
     expect(alfaRes.data.topSupporters[0]?.participantWhatsapp).toBe("11966662222");
@@ -569,5 +585,30 @@ describe("Core — Dashboard Gerencial e Financeiro do Organizador", () => {
       m1.data.publicCode,
       j1.data.publicCode,
     ]);
+
+    // Pedido pago na Campanha padrão (que não tem meta) não infla o progresso da meta global
+    const seededCampaign = globalRes.data.campaigns.find(
+      (c) => c.slug === "acampamento-de-jovens",
+    );
+    expect(seededCampaign).toBeDefined();
+    if (!seededCampaign) return;
+    const goallessOrder = await core.createOrder({
+      campaignSlug: seededCampaign.slug,
+      numbers: [1, 2],
+      participantName: "Pedro Lucas",
+      participantWhatsapp: "11955551111",
+      paymentMethod: "PIX",
+    });
+    expect(goallessOrder.ok).toBe(true);
+    if (!goallessOrder.ok) return;
+    await core.simulatePaymentApproval(goallessOrder.data.publicCode);
+
+    const globalAfterGoalless = await core.getOrganizerDashboard(organizer.id);
+    expect(globalAfterGoalless.ok).toBe(true);
+    if (!globalAfterGoalless.ok) return;
+    expect(globalAfterGoalless.data.kpis.confirmedNetCents).toBe(16500);
+    expect(globalAfterGoalless.data.kpis.goalCents).toBe(16000);
+    expect(globalAfterGoalless.data.kpis.goalAchievedCents).toBe(12500);
+    expect(globalAfterGoalless.data.kpis.goalProgressPercent).toBe(78.1);
   });
 });
