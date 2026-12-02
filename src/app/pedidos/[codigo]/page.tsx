@@ -15,5 +15,10 @@ export default async function OrderDetailPage(props: {
     notFound();
   }
 
-  return <OrderDetailView initialOrder={order} />;
+  return (
+    <OrderDetailView
+      initialOrder={order}
+      simulatorEnabled={core.isPaymentSimulatorEnabled()}
+    />
+  );
 }

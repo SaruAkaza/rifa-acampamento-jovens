@@ -54,6 +54,12 @@ export default function RootLayout({
                 Campanhas ativas
               </Link>
               <Link
+                href="/meus-numeros"
+                className="rounded-md px-3 py-1.5 hover:bg-[#F8F9F6] hover:text-[#122620]"
+              >
+                Meus Números
+              </Link>
+              <Link
                 href="/organizador"
                 className="rounded-md px-3 py-1.5 text-[#4B5D56] hover:bg-[#F8F9F6] hover:text-[#122620]"
               >

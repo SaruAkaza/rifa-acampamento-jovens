@@ -20,12 +20,18 @@ export default async function CampaignDetailPage(props: {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
           className="inline-flex items-center rounded-lg px-2 py-1 text-sm font-medium text-[#4B5D56] hover:bg-white hover:text-[#122620]"
         >
           Voltar às campanhas
+        </Link>
+        <Link
+          href={`/meus-numeros?campanha=${encodeURIComponent(campaign.slug)}`}
+          className="inline-flex items-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2 text-sm font-semibold text-[#122620] shadow-xs transition-colors hover:border-[#166534]/40 hover:bg-[#F8F9F6] hover:text-[#166534]"
+        >
+          Meus Números
         </Link>
       </div>
 

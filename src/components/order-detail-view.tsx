@@ -2,33 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { formatCurrencyBrl, type OrderStatus, type PublicOrderDetail } from "@/core/client";
+import { formatCurrencyBrl, type PublicOrderDetail } from "@/core/client";
+import { ORDER_STATUS_BADGE, formatDateTimePtBr } from "@/lib/order-presentation";
 
 interface OrderDetailViewProps {
   initialOrder: PublicOrderDetail;
+  simulatorEnabled?: boolean;
 }
-
-const STATUS_BADGE: Record<
-  OrderStatus,
-  { label: string; className: string }
-> = {
-  RESERVED: {
-    label: "Reserva ativa",
-    className: "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]",
-  },
-  PAID: {
-    label: "Pago",
-    className: "border-[#166534]/30 bg-[#E8F5EC] text-[#166534]",
-  },
-  EXPIRED: {
-    label: "Reserva expirada",
-    className: "border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]",
-  },
-  CANCELLED: {
-    label: "Cancelado",
-    className: "border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]",
-  },
-};
 
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(remainingMs / 1000));
@@ -42,17 +22,16 @@ function formatCountdown(remainingMs: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-function formatDateTimePtBr(isoString: string): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(isoString));
-}
-
-export function OrderDetailView({ initialOrder }: OrderDetailViewProps) {
+export function OrderDetailView({
+  initialOrder,
+  simulatorEnabled = false,
+}: OrderDetailViewProps) {
   const [order, setOrder] = useState<PublicOrderDetail>(initialOrder);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [copiedPix, setCopiedPix] = useState(false);
+  const [copiedReceipt, setCopiedReceipt] = useState(false);
+  const [simulating, setSimulating] = useState(false);
+  const [simulatorError, setSimulatorError] = useState<string | null>(null);
 
   const refreshOrder = useCallback(async () => {
     try {
@@ -89,7 +68,7 @@ export function OrderDetailView({ initialOrder }: OrderDetailViewProps) {
 
     const pollId = window.setInterval(() => {
       void refreshOrder();
-    }, 15_000);
+    }, 5_000);
 
     function handleVisibilityOrFocus() {
       if (document.visibilityState === "visible") {
@@ -121,7 +100,54 @@ export function OrderDetailView({ initialOrder }: OrderDetailViewProps) {
     }
   }
 
-  const badge = STATUS_BADGE[order.status];
+  async function handleCopyReceipt() {
+    if (!order.receipt) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(order.receipt.shareText);
+      setCopiedReceipt(true);
+      window.setTimeout(() => setCopiedReceipt(false), 3000);
+    } catch {
+      // Ignore clipboard permission errors.
+    }
+  }
+
+  async function handleSimulatePayment() {
+    setSimulating(true);
+    setSimulatorError(null);
+    try {
+      const response = await fetch(
+        `/api/pedidos/${encodeURIComponent(order.publicCode)}/simular-pagamento`,
+        { method: "POST" },
+      );
+      const payload = (await response.json().catch(() => null)) as
+        | (PublicOrderDetail & { error?: { message?: string } })
+        | null;
+
+      if (
+        !response.ok ||
+        !payload ||
+        ("error" in payload && !("publicCode" in payload))
+      ) {
+        setSimulatorError(
+          payload?.error?.message ??
+            "Não foi possível simular a aprovação do pagamento.",
+        );
+        return;
+      }
+
+      setOrder(payload);
+    } catch {
+      setSimulatorError(
+        "Falha de conexão ao simular o pagamento. Tente novamente.",
+      );
+    } finally {
+      setSimulating(false);
+    }
+  }
+
+  const badge = ORDER_STATUS_BADGE[order.status];
   const remainingMs = Math.max(0, new Date(order.expiresAt).getTime() - nowMs);
   const formattedDeadline = formatDateTimePtBr(order.expiresAt);
 
@@ -321,6 +347,153 @@ export function OrderDetailView({ initialOrder }: OrderDetailViewProps) {
                 Escolher Números novamente
               </Link>
             </div>
+          </div>
+        ) : null}
+
+        {/* Pedido cancelado */}
+        {order.status === "CANCELLED" ? (
+          <div className="mt-6 rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] p-5">
+            <h2 className="text-lg font-bold text-[#334155]">
+              Pedido cancelado
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+              Este Pedido foi cancelado e os Números voltaram para{" "}
+              <strong>Disponível</strong> na grade da Campanha.
+            </p>
+            <div className="mt-4">
+              <Link
+                href={`/campanhas/${encodeURIComponent(order.campaignSlug)}`}
+                className="inline-flex min-h-11 items-center rounded-xl bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+              >
+                Escolher Números novamente
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Comprovante de Pedido Pago */}
+        {order.status === "PAID" && order.receipt ? (
+          <div
+            aria-label="Comprovante do Pedido pago"
+            className="mt-6 rounded-2xl border border-[#166534]/30 bg-[#E8F5EC] p-5 sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-[#14532D]">
+                Comprovante de participação confirmado
+              </h2>
+              <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#166534]">
+                Pagamento aprovado
+              </span>
+            </div>
+
+            <dl className="mt-4 grid gap-3 rounded-xl border border-[#166534]/15 bg-white p-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-medium text-[#4B5D56]">Participante</dt>
+                <dd className="mt-0.5 font-semibold text-[#122620]">
+                  {order.receipt.participantName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-[#4B5D56]">Campanha</dt>
+                <dd className="mt-0.5 font-semibold text-[#122620]">
+                  {order.receipt.campaignTitle}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-[#4B5D56]">
+                  Números garantidos
+                </dt>
+                <dd className="tabular-nums mt-0.5 font-semibold text-[#166534]">
+                  {order.receipt.numbers.join(", ")}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-[#4B5D56]">Valor pago</dt>
+                <dd className="tabular-nums mt-0.5 font-bold text-[#166534]">
+                  {formatCurrencyBrl(order.receipt.totalCents)}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-medium text-[#4B5D56]">
+                  Confirmado em
+                </dt>
+                <dd className="tabular-nums mt-0.5 font-medium text-[#122620]">
+                  {formatDateTimePtBr(order.receipt.paidAt)} · Pedido{" "}
+                  <span className="font-mono">{order.receipt.publicCode}</span>
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void handleCopyReceipt()}
+                className="min-h-11 rounded-xl border border-[#166534] bg-white px-5 py-2.5 text-sm font-semibold text-[#166534] transition-colors hover:bg-[#F8F9F6]"
+              >
+                Copiar Comprovante
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(order.receipt.shareText)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center rounded-xl bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+              >
+                Compartilhar no WhatsApp
+              </a>
+              <Link
+                href="/meus-numeros"
+                className="inline-flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-[#14532D] hover:underline"
+              >
+                Ver em Meus Números
+              </Link>
+              {copiedReceipt ? (
+                <span
+                  role="status"
+                  className="text-sm font-semibold text-[#14532D]"
+                >
+                  Comprovante copiado!
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Simulador Local (visível exclusivamente fora de produção) */}
+        {simulatorEnabled && order.status === "RESERVED" ? (
+          <div className="mt-6 rounded-2xl border border-dashed border-[#0284C7] bg-[#F0F9FF] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-[#0369A1]">
+                  Ambiente local de desenvolvimento
+                </p>
+                <h2 className="mt-1 text-base font-bold text-[#0C4A6E]">
+                  Simulador Local de Pagamento
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#0369A1]">
+                  Recurso exclusivo para testes locais, bloqueado e oculto em
+                  produção. Aprova o Pedido instantaneamente sem movimentar
+                  dinheiro real.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={simulating}
+                onClick={() => void handleSimulatePayment()}
+                className="min-h-11 rounded-xl bg-[#0284C7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0369A1] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {simulating
+                  ? "Aprovando..."
+                  : "Aprovar pagamento (Simulador Local)"}
+              </button>
+            </div>
+            {simulatorError ? (
+              <p
+                role="alert"
+                className="mt-3 rounded-lg bg-white/80 px-3 py-2 text-xs font-semibold text-[#991B1B]"
+              >
+                {simulatorError}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </section>

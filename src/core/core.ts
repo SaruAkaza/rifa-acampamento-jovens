@@ -985,14 +985,40 @@ export function createCore(deps: CoreDependencies): Core {
             });
           }
 
-          const updated = await tx.order.update({
-            where: { id: existing.id },
+          const updatedResult = await tx.order.updateMany({
+            where: { id: existing.id, status: "RESERVED" },
             data: {
               status: "PAID",
               paidAt: now,
               updatedAt: now,
               ...(confirmedByOrganizerId ? { confirmedByOrganizerId } : {}),
             },
+          });
+
+          if (updatedResult.count === 0) {
+            const current = await tx.order.findUnique({
+              where: { id: existing.id },
+              include: PUBLIC_ORDER_INCLUDE,
+            });
+            if (current?.status === "PAID") {
+              return {
+                ok: true as const,
+                data: {
+                  orderId: current.id,
+                  order: formatPublicOrder(current),
+                  newlyPaid: false,
+                  participantEmail: current.participantEmail,
+                },
+              };
+            }
+            return fail<PaymentConfirmation>({
+              code: "ORDER_NOT_PAYABLE",
+              message: "Este Pedido não está mais aguardando pagamento.",
+            });
+          }
+
+          const updated = await tx.order.findUniqueOrThrow({
+            where: { id: existing.id },
             include: PUBLIC_ORDER_INCLUDE,
           });
 
@@ -1854,7 +1880,10 @@ export function createCore(deps: CoreDependencies): Core {
       const orders = await prisma.order.findMany({
         where: {
           participantWhatsapp: whatsapp,
-          ...(campaignSlug ? { campaign: { slug: campaignSlug } } : {}),
+          campaign: {
+            status: { not: "DRAFT" },
+            ...(campaignSlug ? { slug: campaignSlug } : {}),
+          },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         include: PUBLIC_ORDER_INCLUDE,
