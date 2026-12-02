@@ -10,38 +10,47 @@ export default async function HomePage() {
   const campaigns = await core.listActiveCampaigns();
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
-      <section className="mb-10 max-w-2xl">
-        <h1 className="text-3xl font-bold tracking-tight text-[#122620] sm:text-4xl">
-          Campanhas da Igreja
-        </h1>
-        <p className="mt-3 text-base leading-relaxed text-[#4B5D56]">
-          Escolha uma Campanha ativa para conferir a causa, as regras do sorteio
-          e os Números disponíveis para participação.
-        </p>
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <section className="mb-10 flex flex-wrap items-end justify-between gap-6 border-b border-[#DCE3DC] pb-8">
+        <div className="max-w-2xl">
+          <h1 className="text-3xl font-bold tracking-tight text-[#0F231B] sm:text-5xl sm:leading-[1.08]">
+            Campanhas abertas
+          </h1>
+          <p className="mt-3 text-base leading-relaxed text-[#4C6057]">
+            Escolha uma ação em andamento para ver a causa, as regras do sorteio e os
+            números disponíveis.
+          </p>
+        </div>
+
+        <Link
+          href="/meus-numeros"
+          className="inline-flex items-center justify-center rounded-xl border border-[#DCE3DC] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F231B] shadow-xs transition-colors hover:border-[#146C43]/40 hover:text-[#146C43]"
+        >
+          Consultar meus números
+        </Link>
       </section>
 
       {campaigns.length === 0 ? (
-        <section className="rounded-2xl border border-[#E2E8E2] bg-white p-8 text-center">
-          <h2 className="text-lg font-semibold text-[#122620]">
-            Nenhuma Campanha ativa no momento
+        <section className="ticket-card p-10 text-center">
+          <h2 className="text-xl font-bold text-[#0F231B]">
+            Nenhuma campanha ativa no momento
           </h2>
-          <p className="mt-2 text-sm text-[#4B5D56]">
-            Em breve novas Campanhas comunitárias serão publicadas aqui.
+          <p className="mt-2 text-sm text-[#4C6057]">
+            Novas ações entre amigos serão publicadas aqui assim que forem liberadas.
           </p>
         </section>
       ) : (
         <section
           aria-label="Lista de Campanhas ativas"
-          className="grid gap-6 md:grid-cols-2"
+          className="grid gap-7 md:grid-cols-2"
         >
           {campaigns.map((campaign) => (
             <article
               key={campaign.id}
-              className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8E2] bg-white shadow-xs"
+              className="ticket-card flex flex-col overflow-hidden transition-shadow hover:shadow-md"
             >
               {campaign.coverImage ? (
-                <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#E2E8E2] bg-[#F2F6F1]">
+                <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#DCE3DC] bg-[#EEF2ED]">
                   <img
                     src={campaign.coverImage.url}
                     alt={campaign.coverImage.alt}
@@ -51,37 +60,39 @@ export default async function HomePage() {
               ) : null}
 
               <div className="flex flex-1 flex-col p-6">
-                <div className="mb-6 flex items-start justify-between gap-4">
+                <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-xl font-bold text-[#122620]">
+                    <h2 className="text-2xl font-bold leading-tight text-[#0F231B]">
                       {campaign.title}
                     </h2>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#4B5D56]">
+                    <p className="mt-2 text-sm leading-relaxed text-[#4C6057]">
                       {campaign.subtitle}
                     </p>
                   </div>
-                  <div className="shrink-0 rounded-xl bg-[#E8F5EC] px-3 py-1.5 text-right">
-                    <span className="block text-xs font-medium text-[#166534]">
-                      Por Número
+                  <div className="shrink-0 rounded-xl border border-[#146C43]/20 bg-[#E6F4EC] px-3.5 py-2 text-right">
+                    <span className="block text-[11px] font-medium text-[#146C43]">
+                      Por número
                     </span>
-                    <span className="tabular-nums text-base font-bold text-[#166534]">
+                    <span className="font-mono tabular-nums text-lg font-bold text-[#0F5434]">
                       {formatCurrencyBrl(campaign.unitPriceCents)}
                     </span>
                   </div>
                 </div>
 
+                <div className="ticket-perforation -mx-6 my-6" aria-hidden="true" />
+
                 <CampaignProgress
                   counters={campaign.counters}
-                  progressLabel="Progresso da Campanha"
+                  progressLabel="Preenchimento dos números"
                   compact
                 />
 
                 <div className="mt-6 pt-1">
                   <Link
                     href={`/campanhas/${campaign.slug}`}
-                    className="inline-flex w-full items-center justify-center rounded-xl bg-[#166534] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#14532D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
+                    className="inline-flex w-full items-center justify-center rounded-xl bg-[#146C43] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#146C43]"
                   >
-                    Ver números da campanha
+                    Escolher números
                   </Link>
                 </div>
               </div>

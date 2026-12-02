@@ -56,9 +56,9 @@ export function OrganizerLoginForm() {
       <div>
         <label
           htmlFor="organizer-email"
-          className="mb-1.5 block text-sm font-medium text-[#122620]"
+          className="mb-1.5 block text-sm font-medium text-[#0F231B]"
         >
-          E-mail do Organizador
+          E-mail do organizador
         </label>
         <input
           id="organizer-email"
@@ -69,14 +69,14 @@ export function OrganizerLoginForm() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="organizador@igreja.local"
-          className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+          className="w-full rounded-xl border border-[#DCE3DC] bg-white px-3.5 py-2.5 text-sm text-[#0F231B] outline-none focus:border-[#146C43] focus:ring-2 focus:ring-[#146C43]/15"
         />
       </div>
 
       <div>
         <label
           htmlFor="organizer-password"
-          className="mb-1.5 block text-sm font-medium text-[#122620]"
+          className="mb-1.5 block text-sm font-medium text-[#0F231B]"
         >
           Senha
         </label>
@@ -89,14 +89,14 @@ export function OrganizerLoginForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="Digite sua senha"
-          className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+          className="w-full rounded-xl border border-[#DCE3DC] bg-white px-3.5 py-2.5 text-sm text-[#0F231B] outline-none focus:border-[#146C43] focus:ring-2 focus:ring-[#146C43]/15"
         />
       </div>
 
       <button
         type="submit"
         disabled={submitting}
-        className="inline-flex w-full items-center justify-center rounded-xl bg-[#166534] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#14532D] disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex w-full items-center justify-center rounded-xl bg-[#146C43] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {submitting ? "Entrando..." : "Entrar no painel"}
       </button>

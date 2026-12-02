@@ -9,15 +9,15 @@ export const dynamic = "force-dynamic";
 const STATUS_BADGE: Record<CampaignStatus, { label: string; className: string }> = {
   DRAFT: {
     label: "Rascunho",
-    className: "bg-[#F1F5F9] text-[#475569] border-[#E2E8E2]",
+    className: "bg-[#EEF2F6] text-[#475569] border-[#DCE3DC]",
   },
   ACTIVE: {
     label: "Ativa",
-    className: "bg-[#E8F5EC] text-[#166534] border-[#BBF7D0]",
+    className: "bg-[#E6F4EC] text-[#0F5434] border-[#BBF7D0]",
   },
   CLOSED: {
     label: "Encerrada",
-    className: "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]",
+    className: "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
   },
 };
 
@@ -29,31 +29,31 @@ export default async function OrganizerDashboardPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#DCE3DC] pb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#122620] sm:text-3xl">
-            Campanhas da Igreja
+          <h1 className="text-2xl font-bold tracking-tight text-[#0F231B] sm:text-3xl">
+            Gerenciar campanhas
           </h1>
-          <p className="mt-1 text-sm text-[#4B5D56]">
-            Gerencie textos, fotos, quantidade de Números, Modo de Pix e status de cada
-            Campanha.
+          <p className="mt-1 text-sm text-[#4C6057]">
+            Atualize textos, imagens, quantidade de números, pagamentos e status de cada
+            campanha.
           </p>
         </div>
         <Link
           href="/organizador/campanhas/nova"
-          className="inline-flex items-center justify-center rounded-xl bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+          className="inline-flex items-center justify-center rounded-xl bg-[#146C43] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434]"
         >
-          + Nova Campanha
+          + Nova campanha
         </Link>
       </div>
 
       {campaigns.length === 0 ? (
-        <section className="rounded-2xl border border-[#E2E8E2] bg-white p-8 text-center">
-          <h2 className="text-lg font-semibold text-[#122620]">
-            Nenhuma Campanha cadastrada ainda
+        <section className="ticket-card p-10 text-center">
+          <h2 className="text-lg font-semibold text-[#0F231B]">
+            Nenhuma campanha cadastrada ainda
           </h2>
-          <p className="mt-2 text-sm text-[#4B5D56]">
-            Crie a primeira Campanha para começar a arrecadação.
+          <p className="mt-2 text-sm text-[#4C6057]">
+            Crie a primeira campanha para começar a arrecadação.
           </p>
         </section>
       ) : (
@@ -66,10 +66,10 @@ export default async function OrganizerDashboardPage() {
             return (
               <article
                 key={campaign.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E8E2] bg-white shadow-xs"
+                className="ticket-card flex flex-col overflow-hidden"
               >
                 {campaign.coverImage ? (
-                  <div className="aspect-[16/9] w-full overflow-hidden border-b border-[#E2E8E2] bg-[#F2F6F1]">
+                  <div className="aspect-[16/9] w-full overflow-hidden border-b border-[#DCE3DC] bg-[#EEF2ED]">
                     <img
                       src={campaign.coverImage.url}
                       alt={campaign.coverImage.alt}
@@ -85,21 +85,21 @@ export default async function OrganizerDashboardPage() {
                     >
                       {statusMeta.label}
                     </span>
-                    <span className="inline-flex items-center rounded-full border border-[#E2E8E2] bg-[#F8F9F6] px-2.5 py-0.5 text-xs font-medium text-[#122620]">
+                    <span className="inline-flex items-center rounded-full border border-[#DCE3DC] bg-[#F4F6F3] px-2.5 py-0.5 text-xs font-medium text-[#0F231B]">
                       {pixLabel}
                     </span>
                     {campaign.acceptsCard ? (
                       <span className="inline-flex items-center rounded-full border border-[#0284C7]/30 bg-[#F0F9FF] px-2.5 py-0.5 text-xs font-medium text-[#0369A1]">
-                        Aceita Cartão (até {campaign.cardMaxInstallments}x)
+                        Cartão (até {campaign.cardMaxInstallments}x)
                       </span>
                     ) : null}
                     {campaign.acceptsCash ? (
-                      <span className="inline-flex items-center rounded-full border border-[#E2E8E2] bg-[#F8F9F6] px-2.5 py-0.5 text-xs font-medium text-[#4B5D56]">
-                        Aceita Dinheiro
+                      <span className="inline-flex items-center rounded-full border border-[#DCE3DC] bg-[#F4F6F3] px-2.5 py-0.5 text-xs font-medium text-[#4C6057]">
+                        Dinheiro
                       </span>
                     ) : null}
                     {campaign.winner ? (
-                      <span className="inline-flex items-center rounded-full border border-[#F59E0B] bg-[#FFFBEB] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                      <span className="inline-flex items-center rounded-full border border-[#D97706]/50 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
                         Ganhador: #{campaign.winner.label}
                         {campaign.winner.participantName
                           ? ` — ${campaign.winner.participantName}`
@@ -108,54 +108,56 @@ export default async function OrganizerDashboardPage() {
                     ) : null}
                   </div>
 
-                  <div className="mb-5 flex items-start justify-between gap-4">
+                  <div className="flex items-start justify-between gap-4">
                     <div>
-                      <h2 className="text-xl font-bold text-[#122620]">
+                      <h2 className="text-xl font-bold text-[#0F231B]">
                         {campaign.title}
                       </h2>
-                      <p className="mt-1 text-sm text-[#4B5D56]">{campaign.subtitle}</p>
-                      <p className="mt-1.5 text-xs text-[#4B5D56]">
+                      <p className="mt-1 text-sm text-[#4C6057]">{campaign.subtitle}</p>
+                      <p className="mt-1.5 text-xs text-[#4C6057]">
                         Slug:{" "}
-                        <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[#122620]">
+                        <code className="rounded bg-[#EEF2ED] px-1.5 py-0.5 text-[#0F231B]">
                           /{campaign.slug}
                         </code>{" "}
-                        • Limite: {campaign.maxNumbersPerOrder} Números/Pedido • Reserva:{" "}
+                        • Máx. {campaign.maxNumbersPerOrder}/pedido • Reserva de{" "}
                         {campaign.reservationExpirationMinutes} min
                       </p>
                     </div>
-                    <div className="shrink-0 rounded-xl bg-[#E8F5EC] px-3 py-1.5 text-right">
-                      <span className="block text-xs font-medium text-[#166534]">
-                        Por Número
+                    <div className="shrink-0 rounded-xl border border-[#146C43]/20 bg-[#E6F4EC] px-3 py-1.5 text-right">
+                      <span className="block text-[11px] font-medium text-[#146C43]">
+                        Por número
                       </span>
-                      <span className="tabular-nums text-base font-bold text-[#166534]">
+                      <span className="font-mono tabular-nums text-base font-bold text-[#0F5434]">
                         {formatCurrencyBrl(campaign.unitPriceCents)}
                       </span>
                     </div>
                   </div>
 
+                  <div className="ticket-perforation -mx-6 my-5" aria-hidden="true" />
+
                   <CampaignProgress
                     counters={campaign.counters}
-                    progressLabel="Números da Campanha"
+                    progressLabel="Números da campanha"
                     compact
                   />
 
                   <div className="mt-6 flex flex-wrap gap-3">
                     <Link
                       href={`/organizador/campanhas/${campaign.id}/pedidos`}
-                      className="inline-flex flex-1 items-center justify-center rounded-xl bg-[#166534] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+                      className="inline-flex flex-1 items-center justify-center rounded-xl bg-[#146C43] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434]"
                     >
                       Gerenciar Pedidos
                     </Link>
                     <Link
                       href={`/organizador/campanhas/${campaign.id}/editar`}
-                      className="inline-flex items-center justify-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2.5 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6]"
+                      className="inline-flex items-center justify-center rounded-xl border border-[#DCE3DC] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F231B] transition-colors hover:bg-[#F4F6F3]"
                     >
                       Editar Campanha
                     </Link>
                     {campaign.status !== "DRAFT" ? (
                       <Link
                         href={`/campanhas/${campaign.slug}`}
-                        className="inline-flex items-center justify-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2.5 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6]"
+                        className="inline-flex items-center justify-center rounded-xl border border-[#DCE3DC] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F231B] transition-colors hover:bg-[#F4F6F3]"
                       >
                         Ver vitrine
                       </Link>

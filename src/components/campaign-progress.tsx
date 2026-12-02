@@ -17,48 +17,48 @@ export function CampaignProgress({
 
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between text-xs font-medium text-[#4B5D56]">
+      <div className="mb-2 flex items-center justify-between text-xs font-medium text-[#4C6057]">
         <span>{progressLabel}</span>
-        <span className="tabular-nums">
-          {occupiedCount} de {counters.total} ({progressPercent}%)
+        <span className="font-mono tabular-nums text-[#0F231B]">
+          {occupiedCount} / {counters.total} ({progressPercent}%)
         </span>
       </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EEF2ED]">
         <div
-          className="h-full rounded-full bg-[#166534] transition-all"
+          className="h-full rounded-full bg-[#146C43] transition-all"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
       <dl
-        className={`mt-5 grid grid-cols-3 gap-3 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] text-center ${
-          compact ? "p-3" : "p-3.5"
+        className={`mt-4 grid grid-cols-3 divide-x divide-[#DCE3DC] rounded-xl border border-[#DCE3DC] bg-[#F4F6F3]/80 text-center ${
+          compact ? "py-2.5" : "py-3"
         }`}
       >
-        <div>
-          <dt className="text-xs font-medium text-[#4B5D56]">Disponível</dt>
+        <div className="px-2">
+          <dt className="text-xs font-medium text-[#4C6057]">Disponíveis</dt>
           <dd
-            className={`tabular-nums font-bold text-[#166534] ${
+            className={`font-mono tabular-nums font-bold text-[#146C43] ${
               compact ? "mt-0.5 text-base" : "mt-1 text-xl"
             }`}
           >
             {counters.available}
           </dd>
         </div>
-        <div>
-          <dt className="text-xs font-medium text-[#4B5D56]">Reservado</dt>
+        <div className="px-2">
+          <dt className="text-xs font-medium text-[#4C6057]">Reservados</dt>
           <dd
-            className={`tabular-nums font-bold text-[#B45309] ${
+            className={`font-mono tabular-nums font-bold text-[#C26A0A] ${
               compact ? "mt-0.5 text-base" : "mt-1 text-xl"
             }`}
           >
             {counters.reserved}
           </dd>
         </div>
-        <div>
-          <dt className="text-xs font-medium text-[#4B5D56]">Pago</dt>
+        <div className="px-2">
+          <dt className="text-xs font-medium text-[#4C6057]">Pagos</dt>
           <dd
-            className={`tabular-nums font-bold text-[#475569] ${
+            className={`font-mono tabular-nums font-bold text-[#475569] ${
               compact ? "mt-0.5 text-base" : "mt-1 text-xl"
             }`}
           >

@@ -2,20 +2,26 @@
 // Copyright (c) 2026 Matheus Izaias (@SaruAkaza)
 
 import type { Metadata } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Bricolage_Grotesque, DM_Sans, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
-  variable: "--font-jakarta",
+  variable: "--font-display",
   weight: ["600", "700", "800"],
 });
 
-const inter = Inter({
+const dmSans = DM_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
-  weight: ["400", "500", "600"],
+  variable: "--font-sans",
+  weight: ["400", "500", "600", "700"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  weight: ["500", "600", "700"],
 });
 
 function resolveMetadataBase(): URL {
@@ -48,50 +54,55 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={`${plusJakarta.variable} ${inter.variable}`}>
+    <html
+      lang="pt-BR"
+      className={`${bricolage.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
+    >
       <body className="flex min-h-screen flex-col antialiased">
-        <header className="border-b border-[#E2E8E2] bg-white">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+        <header className="sticky top-0 z-20 border-b border-[#DCE3DC] bg-white/95 backdrop-blur-xs">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 py-3 sm:px-6 sm:py-3.5">
             <Link
               href="/"
-              className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#122620] hover:text-[#166534]"
+              className="group flex shrink-0 items-center gap-2.5 text-[#0F231B]"
             >
               <span
                 aria-hidden="true"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#166534] text-sm font-bold text-white"
+                className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#146C43]/20 bg-[#146C43] font-mono text-xs font-bold tracking-tight text-white shadow-xs transition-colors group-hover:bg-[#0F5434] sm:h-9 sm:w-9"
               >
-                AJ
+                AE
               </span>
-              <span>Ação entre Amigos</span>
+              <span className="whitespace-nowrap font-[family-name:var(--font-display)] text-base font-bold tracking-tight text-[#0F231B] transition-colors group-hover:text-[#146C43] sm:text-lg">
+                Ação entre Amigos
+              </span>
             </Link>
             <nav
               aria-label="Navegação principal"
-              className="flex items-center gap-2 text-sm font-medium text-[#4B5D56]"
+              className="flex w-full items-center justify-between gap-1 text-xs font-medium text-[#4C6057] sm:w-auto sm:justify-end sm:gap-2 sm:text-sm"
             >
               <Link
                 href="/"
-                className="rounded-md px-3 py-1.5 hover:bg-[#F8F9F6] hover:text-[#122620]"
+                className="whitespace-nowrap rounded-lg px-2.5 py-1.5 transition-colors hover:bg-[#EEF2ED] hover:text-[#0F231B] sm:px-3"
               >
-                Campanhas ativas
+                Campanhas
               </Link>
               <Link
                 href="/meus-numeros"
-                className="rounded-md px-3 py-1.5 hover:bg-[#F8F9F6] hover:text-[#122620]"
+                className="whitespace-nowrap rounded-lg px-2.5 py-1.5 transition-colors hover:bg-[#EEF2ED] hover:text-[#0F231B] sm:px-3"
               >
                 Meus Números
               </Link>
               <Link
                 href="/organizador"
-                className="rounded-md px-3 py-1.5 text-[#4B5D56] hover:bg-[#F8F9F6] hover:text-[#122620]"
+                className="whitespace-nowrap rounded-lg border border-[#DCE3DC] bg-[#F4F6F3] px-2.5 py-1.5 font-semibold text-[#0F231B] transition-colors hover:border-[#B8C7BC] hover:bg-white sm:px-3"
               >
-                Painel do Organizador
+                Organizador
               </Link>
             </nav>
           </div>
         </header>
         <div className="flex-1">{children}</div>
-        <footer className="border-t border-[#E2E8E2] bg-white">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-[#4B5D56] sm:px-6">
+        <footer className="border-t border-[#DCE3DC] bg-white">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-[#4C6057] sm:px-6">
             <span>Ação entre Amigos</span>
             <span>
               Desenvolvido por{" "}
@@ -99,7 +110,7 @@ export default function RootLayout({
                 href="https://github.com/SaruAkaza"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-[#122620] hover:text-[#166534] hover:underline"
+                className="font-medium text-[#0F231B] hover:text-[#146C43] hover:underline"
               >
                 Matheus Izaias (@SaruAkaza)
               </a>

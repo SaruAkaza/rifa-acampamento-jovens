@@ -1,32 +1,75 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f8f9f6;
+  --bg-canvas: #f4f6f3;
   --bg-surface: #ffffff;
-  --border-subtle: #e2e8e2;
-  --ink-primary: #122620;
-  --ink-muted: #4b5d56;
-  --camp-emerald: #166534;
-  --camp-emerald-soft: #e8f5ec;
-  --campfire-amber: #b45309;
-  --campfire-amber-bg: #fef3c7;
+  --bg-subtle: #eef2ed;
+  --border-subtle: #dce3dc;
+  --border-strong: #b8c7bc;
+  --ink-primary: #0f231b;
+  --ink-muted: #4c6057;
+  --brand-pine: #146c43;
+  --brand-pine-hover: #0f5434;
+  --brand-pine-soft: #e6f4ec;
+  --accent-gold: #c26a0a;
+  --accent-gold-soft: #fef3c7;
   --stone-slate: #475569;
-  --stone-slate-bg: #f1f5f9;
+  --stone-slate-bg: #eef2f6;
 }
 
 body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
 }
 
 h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-display), system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+code,
+kbd,
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.ticket-card {
+  position: relative;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(15, 35, 27, 0.04);
+}
+
+.ticket-perforation {
+  position: relative;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.ticket-perforation::before,
+.ticket-perforation::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.ticket-perforation::before {
+  left: -9px;
+}
+
+.ticket-perforation::after {
+  right: -9px;
 }

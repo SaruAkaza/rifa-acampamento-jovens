@@ -419,16 +419,16 @@ export function CampaignNumberWorkspace({
       {winner ? (
         <section
           aria-label="Resultado do sorteio"
-          className="rounded-2xl border-2 border-[#F59E0B] bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7] p-6 shadow-xs"
+          className="rounded-2xl border-2 border-[#D97706]/50 bg-[#FFFBEB] p-6 shadow-xs"
         >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <span className="inline-flex items-center rounded-full border border-[#F59E0B]/40 bg-white/80 px-3 py-1 text-xs font-semibold text-[#92400E]">
+              <span className="inline-flex items-center rounded-full border border-[#D97706]/30 bg-white px-3 py-1 text-xs font-semibold text-[#92400E]">
                 {winner.drawMethod === "RANDOM"
                   ? "Sorteio aleatório auditável"
                   : "Resultado registrado"}
               </span>
-              <h2 className="mt-2 text-xl font-bold text-[#122620] sm:text-2xl">
+              <h2 className="mt-2 text-xl font-bold text-[#0F231B] sm:text-2xl">
                 {winner.participantName
                   ? `Parabéns, ${winner.participantName}!`
                   : `Número ${winner.label} apurado`}
@@ -438,16 +438,16 @@ export function CampaignNumberWorkspace({
               </p>
               {!winner.numberWasPaid ? (
                 <p className="mt-2 text-xs font-medium text-[#92400E]">
-                  Observação: este Número não constava como Pago no momento do registro.
+                  Observação: este número não constava como pago no momento do registro.
                 </p>
               ) : null}
             </div>
 
-            <div className="shrink-0 rounded-2xl border border-[#F59E0B]/40 bg-white px-6 py-4 text-center shadow-xs">
-              <span className="block text-xs font-semibold uppercase tracking-wide text-[#92400E]">
+            <div className="shrink-0 rounded-2xl border border-[#D97706]/35 bg-white px-6 py-4 text-center shadow-xs">
+              <span className="block text-xs font-medium text-[#92400E]">
                 Número sorteado
               </span>
-              <span className="tabular-nums mt-1 block text-3xl font-extrabold text-[#166534]">
+              <span className="font-mono tabular-nums mt-1 block text-3xl font-extrabold text-[#146C43]">
                 {winner.label}
               </span>
             </div>
@@ -458,7 +458,7 @@ export function CampaignNumberWorkspace({
       {/* Contadores em tempo real da Campanha */}
       <section
         aria-label="Contadores de Números da Campanha"
-        className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs"
+        className="ticket-card p-5"
       >
         <CampaignProgress
           counters={counters}
@@ -469,26 +469,26 @@ export function CampaignNumberWorkspace({
       {!isActive ? (
         <section
           role="status"
-          className="rounded-2xl border border-[#F59E0B] bg-[#FEF3C7] p-5 text-sm font-medium text-[#92400E]"
+          className="rounded-2xl border border-[#D97706]/40 bg-[#FEF3C7] p-5 text-sm font-medium text-[#92400E]"
         >
-          Esta Campanha está encerrada. A grade abaixo permanece disponível
-          apenas para consulta.
+          Esta campanha está encerrada. A grade abaixo permanece disponível apenas para
+          consulta.
         </section>
       ) : (
         /* Bloco de Escolha rápida */
         <section
           aria-label="Escolha rápida de Números"
-          className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs"
+          className="ticket-card p-5"
         >
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="text-lg font-bold text-[#122620]">Escolha rápida</h2>
-              <p className="mt-1 text-sm text-[#4B5D56]">
-                Selecione Números disponíveis aleatoriamente (limite de{" "}
-                <span className="tabular-nums font-semibold text-[#122620]">
+              <h2 className="text-lg font-bold text-[#0F231B]">Escolha rápida</h2>
+              <p className="mt-1 text-sm text-[#4C6057]">
+                Selecione números disponíveis de forma aleatória (até{" "}
+                <span className="font-mono tabular-nums font-semibold text-[#0F231B]">
                   {maxNumbersPerOrder}
                 </span>{" "}
-                Números por Pedido).
+                por pedido).
               </p>
             </div>
 
@@ -499,7 +499,7 @@ export function CampaignNumberWorkspace({
                   type="button"
                   disabled={isPicking}
                   onClick={() => void handleQuickPick(preset)}
-                  className="min-h-10 rounded-xl border border-[#166534]/30 bg-[#E8F5EC] px-3.5 py-2 text-sm font-semibold text-[#166534] transition-colors hover:bg-[#D5EDD9] disabled:opacity-50"
+                  className="min-h-10 rounded-xl border border-[#146C43]/25 bg-[#E6F4EC] px-3.5 py-2 text-sm font-semibold text-[#0F5434] transition-colors hover:bg-[#D4ECDE] disabled:opacity-50"
                 >
                   +{preset} aleatório{preset > 1 ? "s" : ""}
                 </button>
@@ -522,12 +522,12 @@ export function CampaignNumberWorkspace({
                   max={maxNumbersPerOrder}
                   value={customQuantity}
                   onChange={(event) => setCustomQuantity(event.target.value)}
-                  className="tabular-nums h-10 w-20 rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-sm font-medium text-[#122620] focus:border-[#166534] focus:outline-none"
+                  className="font-mono tabular-nums h-10 w-20 rounded-xl border border-[#B8C7BC] bg-white px-3 text-center text-sm font-semibold text-[#0F231B] focus:border-[#146C43] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={isPicking}
-                  className="min-h-10 rounded-xl bg-[#166534] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#14532D] disabled:opacity-50"
+                  className="min-h-10 rounded-xl bg-[#146C43] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434] disabled:opacity-50"
                 >
                   {isPicking ? "Escolhendo..." : "Escolher aleatórios"}
                 </button>
@@ -537,7 +537,7 @@ export function CampaignNumberWorkspace({
                 <button
                   type="button"
                   onClick={handleClearSelection}
-                  className="min-h-10 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-3.5 py-2 text-sm font-medium text-[#4B5D56] transition-colors hover:bg-[#EDF2EE] hover:text-[#122620]"
+                  className="min-h-10 rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] px-3.5 py-2 text-sm font-medium text-[#4C6057] transition-colors hover:bg-[#E7EDE6] hover:text-[#0F231B]"
                 >
                   Limpar seleção
                 </button>
@@ -551,7 +551,7 @@ export function CampaignNumberWorkspace({
               className={`mt-4 rounded-xl border px-4 py-2.5 text-sm font-medium ${
                 feedbackKind === "error"
                   ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]"
-                  : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+                  : "border-[#BBF7D0] bg-[#E6F4EC] text-[#0F5434]"
               }`}
             >
               {feedbackMessage}
@@ -563,7 +563,7 @@ export function CampaignNumberWorkspace({
       {/* Legenda e filtros */}
       <section
         aria-label="Filtros e legenda da grade de Números"
-        className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs"
+        className="ticket-card p-5"
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -583,12 +583,12 @@ export function CampaignNumberWorkspace({
                     onClick={() => setFilter(option.key)}
                     className={`min-h-10 rounded-xl border px-3.5 py-1.5 text-sm font-medium transition-colors ${
                       isSelected
-                        ? "border-[#122620] bg-[#122620] text-white"
-                        : "border-[#E2E8E2] bg-[#F8F9F6] text-[#4B5D56] hover:bg-[#EDF2EE] hover:text-[#122620]"
+                        ? "border-[#0F231B] bg-[#0F231B] text-white"
+                        : "border-[#DCE3DC] bg-[#F4F6F3] text-[#4C6057] hover:bg-[#E7EDE6] hover:text-[#0F231B]"
                     }`}
                   >
                     {option.label}{" "}
-                    <span className="tabular-nums opacity-80">
+                    <span className="font-mono tabular-nums opacity-80">
                       ({option.count})
                     </span>
                   </button>
@@ -605,13 +605,13 @@ export function CampaignNumberWorkspace({
                 placeholder="Buscar número (ex.: 027)"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                className="min-h-10 w-48 rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm text-[#122620] placeholder:text-[#64748B] focus:border-[#166534] focus:outline-none focus:ring-2 focus:ring-[#166534]/15"
+                className="min-h-10 w-48 rounded-xl border border-[#B8C7BC] bg-white px-3 py-1.5 text-sm text-[#0F231B] placeholder:text-[#4C6057]/70 focus:border-[#146C43] focus:outline-none focus:ring-2 focus:ring-[#146C43]/15"
               />
               {searchQuery ? (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="min-h-10 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-3 py-1.5 text-xs font-medium text-[#4B5D56] hover:bg-[#EDF2EE] hover:text-[#122620]"
+                  className="min-h-10 rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] px-3 py-1.5 text-xs font-medium text-[#4C6057] hover:bg-[#E7EDE6] hover:text-[#0F231B]"
                 >
                   Limpar
                 </button>
@@ -621,22 +621,22 @@ export function CampaignNumberWorkspace({
 
           <ul
             aria-label="Legenda dos estados dos Números"
-            className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#4B5D56]"
+            className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#4C6057]"
           >
             <li className="flex items-center gap-1.5">
-              <span className="inline-block h-3.5 w-3.5 rounded border border-[#CBD5E1] bg-white" />
+              <span className="inline-block h-3.5 w-3.5 rounded border border-[#B8C7BC] bg-white" />
               <span>Disponível</span>
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="inline-block h-3.5 w-3.5 rounded bg-[#166534]" />
+              <span className="inline-block h-3.5 w-3.5 rounded bg-[#146C43]" />
               <span>Selecionado</span>
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="inline-block h-3.5 w-3.5 rounded border border-[#F59E0B] bg-[#FEF3C7]" />
+              <span className="inline-block h-3.5 w-3.5 rounded border border-[#D97706] bg-[#FEF3C7]" />
               <span>Reservado</span>
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="inline-block h-3.5 w-3.5 rounded border border-[#CBD5E1] bg-[#F1F5F9]" />
+              <span className="inline-block h-3.5 w-3.5 rounded border border-[#CBD5E1] bg-[#EEF2F6]" />
               <span>Pago</span>
             </li>
           </ul>
@@ -645,23 +645,23 @@ export function CampaignNumberWorkspace({
         {occupiedInfo ? (
           <div
             role="status"
-            className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-4 py-2.5 text-sm text-[#122620]"
+            className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] px-4 py-2.5 text-sm text-[#0F231B]"
           >
             <span>
               Número{" "}
-              <strong className="tabular-nums">{occupiedInfo.label}</strong>{" "}
+              <strong className="font-mono tabular-nums">{occupiedInfo.label}</strong>{" "}
               está{" "}
               <strong>
                 {occupiedInfo.status === "PAID" ? "Pago" : "Reservado"}
               </strong>
               {occupiedInfo.participantName
-                ? ` — Participante: ${occupiedInfo.participantName}`
+                ? ` por ${occupiedInfo.participantName}.`
                 : "."}
             </span>
             <button
               type="button"
               onClick={() => setOccupiedInfo(null)}
-              className="text-xs font-medium text-[#4B5D56] hover:text-[#122620]"
+              className="text-xs font-medium text-[#4C6057] hover:text-[#0F231B]"
             >
               Fechar
             </button>
@@ -670,11 +670,11 @@ export function CampaignNumberWorkspace({
 
         {/* Grade de Números */}
         {filteredNumbers.length === 0 ? (
-          <div className="mt-6 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8F9F6] p-8 text-center text-sm text-[#4B5D56]">
+          <div className="mt-6 rounded-xl border border-dashed border-[#B8C7BC] bg-[#F4F6F3] p-8 text-center text-sm text-[#4C6057]">
             <p>
               {searchDigits
-                ? `Nenhum Número correspondente a "${searchDigits}" com o filtro selecionado.`
-                : "Nenhum Número encontrado com o filtro selecionado."}
+                ? `Nenhum número correspondente a "${searchDigits}" com esse filtro.`
+                : "Nenhum número encontrado com o filtro selecionado."}
             </p>
             {searchQuery || filter !== "ALL" ? (
               <button
@@ -683,9 +683,9 @@ export function CampaignNumberWorkspace({
                   setSearchQuery("");
                   setFilter("ALL");
                 }}
-                className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-[#E2E8E2] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#122620] hover:bg-[#EDF2EE]"
+                className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-[#DCE3DC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F231B] hover:bg-[#E7EDE6]"
               >
-                Mostrar todos os Números
+                Mostrar todos os números
               </button>
             ) : null}
           </div>
@@ -699,12 +699,12 @@ export function CampaignNumberWorkspace({
               const isWinnerNumber = winner?.number === item.number;
 
               let stateClasses =
-                "border-[#CBD5E1] bg-white text-[#122620] hover:border-[#166534] hover:bg-[#E8F5EC]";
+                "border-[#DCE3DC] border-b-2 border-b-[#B8C7BC] bg-white text-[#0F231B] hover:border-[#146C43] hover:border-b-[#146C43] hover:bg-[#E6F4EC]";
               let statusText = "Disponível";
 
               if (isWinnerNumber) {
                 stateClasses =
-                  "border-[#D97706] bg-[#FEF3C7] text-[#92400E] ring-2 ring-[#F59E0B] ring-offset-1";
+                  "border-[#D97706] border-b-2 bg-[#FEF3C7] text-[#92400E] ring-2 ring-[#F59E0B] ring-offset-1";
                 statusText =
                   item.status === "PAID"
                     ? "Pago (Ganhador)"
@@ -713,18 +713,18 @@ export function CampaignNumberWorkspace({
                       : "Ganhador";
               } else if (!isActive && item.status === "AVAILABLE") {
                 stateClasses =
-                  "border-[#E2E8E2] bg-[#F8F9F6] text-[#4B5D56] cursor-default";
+                  "border-[#DCE3DC] bg-[#F4F6F3] text-[#4C6057] cursor-default";
               } else if (isSelected) {
                 stateClasses =
-                  "border-[#166534] bg-[#166534] text-white shadow-xs";
+                  "border-[#146C43] border-b-2 border-b-[#0B4A2D] bg-[#146C43] text-white shadow-xs";
                 statusText = "Selecionado";
               } else if (item.status === "RESERVED") {
                 stateClasses =
-                  "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E] hover:bg-[#FDE68A]";
+                  "border-[#F59E0B]/70 border-b-2 border-b-[#D97706]/80 bg-[#FEF3C7] text-[#92400E] hover:bg-[#FDE68A]";
                 statusText = "Reservado";
               } else if (item.status === "PAID") {
                 stateClasses =
-                  "border-[#CBD5E1] bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]";
+                  "border-[#DCE3DC] border-b-2 border-b-[#CBD5E1] bg-[#EEF2F6] text-[#475569] hover:bg-[#E2E8F0]";
                 statusText = "Pago";
               }
 
@@ -736,7 +736,7 @@ export function CampaignNumberWorkspace({
                   aria-pressed={item.status === "AVAILABLE" && isActive ? isSelected : undefined}
                   aria-label={`Número ${item.label} — ${statusText}`}
                   data-status={isSelected ? "SELECTED" : item.status}
-                  className={`tabular-nums min-h-11 rounded-xl border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534] ${stateClasses}`}
+                  className={`font-mono tabular-nums min-h-11 rounded-xl border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#146C43] ${stateClasses}`}
                 >
                   {item.label}
                 </button>
@@ -750,29 +750,29 @@ export function CampaignNumberWorkspace({
       {isActive ? (
         <aside
           aria-label="Resumo do Pedido"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8E2] bg-white/95 shadow-lg backdrop-blur"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[#DCE3DC] bg-white/95 shadow-lg backdrop-blur"
         >
           <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <p className="text-sm font-medium text-[#4B5D56]">
+                <p className="text-sm font-medium text-[#4C6057]">
                   Números selecionados:{" "}
                   <strong
                     data-testid="selected-count"
-                    className="tabular-nums text-base font-bold text-[#122620]"
+                    className="font-mono tabular-nums text-base font-bold text-[#0F231B]"
                   >
                     {selectedItems.length}
                   </strong>
-                  <span className="text-xs text-[#4B5D56]">
+                  <span className="text-xs text-[#4C6057]">
                     {" "}
                     (máx. {maxNumbersPerOrder})
                   </span>
                 </p>
-                <p className="text-sm font-medium text-[#4B5D56]">
+                <p className="text-sm font-medium text-[#4C6057]">
                   Valor total:{" "}
                   <strong
                     data-testid="selected-total"
-                    className="tabular-nums text-lg font-bold text-[#166534]"
+                    className="font-mono tabular-nums text-lg font-bold text-[#146C43]"
                   >
                     {formatCurrencyBrl(totalCents)}
                   </strong>
@@ -794,7 +794,7 @@ export function CampaignNumberWorkspace({
                         )
                       }
                       aria-label={`Remover Número ${item.label}`}
-                      className="tabular-nums inline-flex items-center gap-1 rounded-lg border border-[#166534]/25 bg-[#E8F5EC] px-2 py-0.5 text-xs font-semibold text-[#166534] hover:bg-[#D5EDD9]"
+                      className="font-mono tabular-nums inline-flex items-center gap-1 rounded-lg border border-[#146C43]/25 bg-[#E6F4EC] px-2 py-0.5 text-xs font-semibold text-[#0F5434] hover:bg-[#D4ECDE]"
                     >
                       <span>{item.label}</span>
                       <span aria-hidden="true">×</span>
@@ -802,9 +802,8 @@ export function CampaignNumberWorkspace({
                   ))}
                 </div>
               ) : (
-                <p className="mt-1 text-xs text-[#4B5D56]">
-                  Clique nos Números disponíveis na grade ou use a Escolha
-                  rápida para montar seu Pedido.
+                <p className="mt-1 text-xs text-[#4C6057]">
+                  Clique nos números disponíveis ou use a Escolha rápida para montar seu pedido.
                 </p>
               )}
             </div>
@@ -815,7 +814,7 @@ export function CampaignNumberWorkspace({
                   <button
                     type="button"
                     onClick={handleClearSelection}
-                    className="min-h-10 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6]"
+                    className="min-h-10 rounded-xl border border-[#B8C7BC] bg-white px-4 py-2 text-sm font-semibold text-[#0F231B] transition-colors hover:bg-[#F4F6F3]"
                   >
                     Limpar seleção
                   </button>
@@ -825,7 +824,7 @@ export function CampaignNumberWorkspace({
                       setFeedbackMessage(null);
                       setIsCheckoutOpen(true);
                     }}
-                    className="min-h-10 rounded-xl bg-[#166534] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+                    className="min-h-10 rounded-xl bg-[#146C43] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434]"
                   >
                     Finalizar Pedido
                   </button>

@@ -23,7 +23,7 @@ export async function generateMetadata(props: {
 
   const title = `${campaign.title} — Ação entre Amigos`;
   const summary = campaign.subtitle.trim() || campaign.description.trim();
-  const description = `${summary} · ${formatCurrencyBrl(campaign.unitPriceCents)} por Número`;
+  const description = `${summary} (${formatCurrencyBrl(campaign.unitPriceCents)} por número)`;
   const firstImage = campaign.images[0];
 
   return {
@@ -68,58 +68,58 @@ export default async function CampaignDetailPage(props: {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex items-center rounded-lg px-2 py-1 text-sm font-medium text-[#4B5D56] hover:bg-white hover:text-[#122620]"
+          className="inline-flex items-center rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#4C6057] transition-colors hover:bg-white hover:text-[#0F231B]"
         >
-          Voltar às campanhas
+          ← Voltar às campanhas
         </Link>
         <Link
           href={`/meus-numeros?campanha=${encodeURIComponent(campaign.slug)}`}
-          className="inline-flex items-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2 text-sm font-semibold text-[#122620] shadow-xs transition-colors hover:border-[#166534]/40 hover:bg-[#F8F9F6] hover:text-[#166534]"
+          className="inline-flex items-center rounded-xl border border-[#DCE3DC] bg-white px-4 py-2 text-sm font-semibold text-[#0F231B] shadow-xs transition-colors hover:border-[#146C43]/40 hover:text-[#146C43]"
         >
           Meus Números
         </Link>
       </div>
 
       {/* Cabeçalho da Campanha */}
-      <section className="mb-8 grid gap-8 lg:grid-cols-12">
+      <section className="mb-8 grid gap-7 lg:grid-cols-12">
         <div className="lg:col-span-6">
           <CampaignGallery title={campaign.title} images={campaign.images} />
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs lg:col-span-6">
+        <div className="ticket-card flex flex-col justify-between overflow-hidden p-6 sm:p-7 lg:col-span-6">
           <div>
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-[#122620] sm:text-3xl">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
+              <div className="min-w-0">
+                <h1 className="text-2xl font-bold tracking-tight text-[#0F231B] sm:text-3xl">
                   {campaign.title}
                 </h1>
-                <p className="mt-2 text-base text-[#4B5D56]">
+                <p className="mt-2 text-base leading-relaxed text-[#4C6057]">
                   {campaign.subtitle}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#E8F5EC] px-4 py-2 text-right">
-                <span className="block text-xs font-medium text-[#166534]">
-                  Valor por Número
+              <div className="shrink-0 rounded-xl border border-[#146C43]/20 bg-[#E6F4EC] px-4 py-2.5 sm:text-right">
+                <span className="block text-xs font-medium text-[#146C43]">
+                  Valor por número
                 </span>
-                <span className="tabular-nums text-xl font-bold text-[#166534]">
+                <span className="font-mono tabular-nums text-xl font-bold text-[#0F5434]">
                   {formatCurrencyBrl(campaign.unitPriceCents)}
                 </span>
               </div>
             </div>
 
-            <div className="mt-6 space-y-4 text-sm leading-relaxed text-[#4B5D56]">
+            <div className="ticket-perforation -mx-6 my-6 sm:-mx-7" aria-hidden="true" />
+
+            <div className="space-y-4 text-sm leading-relaxed text-[#4C6057]">
               <div>
-                <h2 className="font-semibold text-[#122620]">Sobre a causa</h2>
+                <h2 className="font-semibold text-[#0F231B]">Sobre a causa</h2>
                 <p className="mt-1">{campaign.description}</p>
               </div>
               <div>
-                <h2 className="font-semibold text-[#122620]">Prêmio</h2>
+                <h2 className="font-semibold text-[#0F231B]">Prêmio</h2>
                 <p className="mt-1">{campaign.prizeDescription}</p>
               </div>
               <div>
-                <h2 className="font-semibold text-[#122620]">
-                  Regra do sorteio
-                </h2>
+                <h2 className="font-semibold text-[#0F231B]">Regra do sorteio</h2>
                 <p className="mt-1">{campaign.drawRule}</p>
               </div>
             </div>

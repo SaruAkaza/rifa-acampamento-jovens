@@ -85,19 +85,18 @@ export function MyOrdersLookup({ initialCampaignSlug = null }: MyOrdersLookupPro
     <div className="space-y-6">
       <form
         onSubmit={(event) => void handleSubmit(event)}
-        className="rounded-3xl border border-[#E2E8E2] bg-white p-6 shadow-xs sm:p-8"
+        className="ticket-card p-6 sm:p-8"
       >
         <div className="space-y-4">
           <div>
             <label
               htmlFor="meus-numeros-whatsapp"
-              className="block text-sm font-semibold text-[#122620]"
+              className="block text-sm font-semibold text-[#0F231B]"
             >
-              WhatsApp usado no Pedido (com DDD)
+              WhatsApp usado no pedido (com DDD)
             </label>
-            <p className="mt-1 text-xs text-[#4B5D56]">
-              Informe apenas o telefone informado no fechamento para localizar
-              suas Reservas ativas e Comprovantes.
+            <p className="mt-1 text-xs text-[#4C6057]">
+              Digite o mesmo telefone informado na reserva para listar seus pedidos.
             </p>
             <div className="mt-3 flex flex-col gap-3 sm:flex-row">
               <input
@@ -109,29 +108,29 @@ export function MyOrdersLookup({ initialCampaignSlug = null }: MyOrdersLookupPro
                 placeholder="(11) 98765-4321"
                 value={whatsapp}
                 onChange={(event) => setWhatsapp(event.target.value)}
-                className="min-h-12 flex-1 rounded-xl border border-[#CBD5E1] bg-[#F8F9F6] px-4 py-2.5 text-base text-[#122620] placeholder:text-[#64748B] focus:border-[#166534] focus:bg-white focus:outline-none"
+                className="min-h-12 flex-1 rounded-xl border border-[#B8C7BC] bg-[#F4F6F3] px-4 py-2.5 text-base text-[#0F231B] placeholder:text-[#4C6057]/70 focus:border-[#146C43] focus:bg-white focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="min-h-12 rounded-xl bg-[#166534] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D] disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-12 rounded-xl bg-[#146C43] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? "Buscando..." : "Buscar Meus Números"}
+                {loading ? "Buscando..." : "Buscar meus números"}
               </button>
             </div>
           </div>
 
           {initialCampaignSlug ? (
-            <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[#4B5D56]">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[#4C6057]">
               <input
                 type="checkbox"
                 checked={filterByCampaign}
                 onChange={(event) => setFilterByCampaign(event.target.checked)}
-                className="h-4 w-4 rounded border-[#CBD5E1] text-[#166534] focus:ring-[#166534]"
+                className="h-4 w-4 rounded border-[#B8C7BC] text-[#146C43] focus:ring-[#146C43]"
               />
               <span>
-                Filtrar apenas Pedidos da Campanha{" "}
-                <strong className="font-semibold text-[#122620]">
+                Filtrar apenas pedidos da campanha{" "}
+                <strong className="font-semibold text-[#0F231B]">
                   {initialCampaignSlug}
                 </strong>
               </span>
@@ -151,29 +150,29 @@ export function MyOrdersLookup({ initialCampaignSlug = null }: MyOrdersLookupPro
 
       {orders !== null ? (
         orders.length === 0 ? (
-          <section className="rounded-3xl border border-[#E2E8E2] bg-white p-8 text-center shadow-xs">
-            <h2 className="text-lg font-bold text-[#122620]">
-              Nenhum Pedido encontrado para este WhatsApp.
+          <section className="ticket-card p-8 text-center">
+            <h2 className="text-lg font-bold text-[#0F231B]">
+              Nenhum pedido encontrado para este WhatsApp.
             </h2>
-            <p className="mt-2 text-sm text-[#4B5D56]">
-              Confira se o número com DDD está igual ao informado na Reserva ou
-              explore as Campanhas ativas para escolher seus Números.
+            <p className="mt-2 text-sm text-[#4C6057]">
+              Confira se o número com DDD está igual ao informado na reserva ou veja as
+              campanhas ativas para escolher seus números.
             </p>
             <div className="mt-5">
               <Link
                 href="/"
-                className="inline-flex min-h-11 items-center rounded-xl bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+                className="inline-flex min-h-11 items-center rounded-xl bg-[#146C43] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434]"
               >
-                Ver Campanhas ativas
+                Ver campanhas ativas
               </Link>
             </div>
           </section>
         ) : (
           <section aria-label="Pedidos encontrados" className="space-y-4">
-            <p className="text-sm font-medium text-[#4B5D56]">
+            <p className="text-sm font-medium text-[#4C6057]">
               {orders.length === 1
-                ? "1 Pedido encontrado"
-                : `${orders.length} Pedidos encontrados`}
+                ? "1 pedido encontrado"
+                : `${orders.length} pedidos encontrados`}
             </p>
 
             {orders.map((order) => {
@@ -181,19 +180,19 @@ export function MyOrdersLookup({ initialCampaignSlug = null }: MyOrdersLookupPro
               return (
                 <article
                   key={order.publicCode}
-                  className="rounded-3xl border border-[#E2E8E2] bg-white p-6 shadow-xs"
+                  className="ticket-card overflow-hidden p-6"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8E2] pb-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5D56]">
+                      <p className="font-mono text-xs font-semibold text-[#4C6057]">
                         Pedido {order.publicCode}
                       </p>
-                      <h2 className="mt-1 text-xl font-bold text-[#122620]">
+                      <h2 className="mt-1 text-xl font-bold text-[#0F231B]">
                         {order.campaignTitle}
                       </h2>
-                      <p className="mt-0.5 text-xs text-[#4B5D56]">
+                      <p className="mt-0.5 text-xs text-[#4C6057]">
                         Participante:{" "}
-                        <strong className="text-[#122620]">
+                        <strong className="text-[#0F231B]">
                           {order.participantName}
                         </strong>{" "}
                         · Criado em {formatDateTimePtBr(order.createdAt)}
@@ -206,16 +205,18 @@ export function MyOrdersLookup({ initialCampaignSlug = null }: MyOrdersLookupPro
                     </span>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="ticket-perforation -mx-6 my-5" aria-hidden="true" />
+
+                  <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                      <p className="text-xs font-medium text-[#4B5D56]">
+                      <p className="text-xs font-medium text-[#4C6057]">
                         Números ({order.quantity})
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {order.numbers.map((item) => (
                           <span
                             key={item.number}
-                            className="tabular-nums rounded-lg border border-[#166534]/25 bg-[#E8F5EC] px-2.5 py-1 text-xs font-semibold text-[#166534]"
+                            className="font-mono tabular-nums rounded-lg border border-[#146C43]/25 bg-[#E6F4EC] px-2.5 py-1 text-xs font-semibold text-[#0F5434]"
                           >
                             {item.label}
                           </span>
@@ -224,34 +225,34 @@ export function MyOrdersLookup({ initialCampaignSlug = null }: MyOrdersLookupPro
                     </div>
 
                     <div className="text-left sm:text-right">
-                      <p className="text-xs font-medium text-[#4B5D56]">
+                      <p className="text-xs font-medium text-[#4C6057]">
                         {PAYMENT_METHOD_LABEL[order.paymentMethod]}
                       </p>
-                      <p className="tabular-nums text-xl font-bold text-[#166534]">
+                      <p className="font-mono tabular-nums text-xl font-bold text-[#146C43]">
                         {formatCurrencyBrl(order.totalCents)}
                       </p>
                       {order.status === "PAID" && order.paidAt ? (
-                        <p className="mt-0.5 text-xs text-[#4B5D56]">
+                        <p className="mt-0.5 text-xs text-[#4C6057]">
                           Pago em {formatDateTimePtBr(order.paidAt)}
                         </p>
                       ) : order.status === "RESERVED" ? (
-                        <p className="mt-0.5 text-xs text-[#92400E]">
+                        <p className="mt-0.5 text-xs text-[#C26A0A]">
                           Expira em {formatDateTimePtBr(order.expiresAt)}
                         </p>
                       ) : null}
                     </div>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8E2] pt-4">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE3DC] pt-4">
                     <Link
                       href={`/campanhas/${encodeURIComponent(order.campaignSlug)}`}
-                      className="text-sm font-medium text-[#4B5D56] hover:text-[#122620]"
+                      className="text-sm font-medium text-[#4C6057] hover:text-[#0F231B]"
                     >
-                      Ir para a Campanha
+                      Ir para a campanha
                     </Link>
                     <Link
                       href={`/pedidos/${encodeURIComponent(order.publicCode)}`}
-                      className="inline-flex min-h-11 items-center rounded-xl bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+                      className="inline-flex min-h-11 items-center rounded-xl bg-[#146C43] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434]"
                     >
                       {getActionLabel(order)}
                     </Link>

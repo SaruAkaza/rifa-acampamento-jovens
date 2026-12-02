@@ -160,24 +160,24 @@ export function OrderDetailView({
       <div className="mb-6">
         <Link
           href={`/campanhas/${encodeURIComponent(order.campaignSlug)}`}
-          className="inline-flex items-center rounded-lg px-2 py-1 text-sm font-medium text-[#4B5D56] hover:bg-white hover:text-[#122620]"
+          className="inline-flex items-center rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#4C6057] transition-colors hover:bg-white hover:text-[#0F231B]"
         >
-          Voltar à Campanha
+          ← Voltar à campanha
         </Link>
       </div>
 
-      <section className="rounded-3xl border border-[#E2E8E2] bg-white p-6 shadow-xs sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8E2] pb-6">
+      <section className="ticket-card overflow-hidden p-6 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5D56]">
+            <p className="font-mono text-xs font-semibold text-[#4C6057]">
               Pedido {order.publicCode}
             </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#122620] sm:text-3xl">
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#0F231B] sm:text-3xl">
               {order.campaignTitle}
             </h1>
-            <p className="mt-1 text-sm text-[#4B5D56]">
+            <p className="mt-1 text-sm text-[#4C6057]">
               Participante:{" "}
-              <strong className="font-semibold text-[#122620]">
+              <strong className="font-semibold text-[#0F231B]">
                 {order.participantName}
               </strong>
             </p>
@@ -190,17 +190,19 @@ export function OrderDetailView({
           </span>
         </div>
 
+        <div className="ticket-perforation -mx-6 my-6 sm:-mx-8" aria-hidden="true" />
+
         {/* Resumo dos Números e Valor */}
-        <div className="mt-6 grid gap-4 rounded-2xl border border-[#E2E8E2] bg-[#F8F9F6] p-4 sm:grid-cols-2">
+        <div className="grid gap-4 rounded-2xl border border-[#DCE3DC] bg-[#F4F6F3] p-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs font-medium text-[#4B5D56]">
-              Números do Pedido ({order.quantity})
+            <p className="text-xs font-medium text-[#4C6057]">
+              Números do pedido ({order.quantity})
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {order.numbers.map((item) => (
                 <span
                   key={item.number}
-                  className="tabular-nums rounded-lg border border-[#166534]/25 bg-[#E8F5EC] px-2.5 py-1 text-xs font-semibold text-[#166534]"
+                  className="font-mono tabular-nums rounded-lg border border-[#146C43]/25 bg-[#E6F4EC] px-2.5 py-1 text-xs font-semibold text-[#0F5434]"
                 >
                   {item.label}
                 </span>
@@ -210,20 +212,20 @@ export function OrderDetailView({
 
           <div className="flex flex-col justify-between sm:text-right">
             <div>
-              <p className="text-xs font-medium text-[#4B5D56]">Valor total</p>
-              <p className="tabular-nums mt-1 text-2xl font-bold text-[#166534]">
+              <p className="text-xs font-medium text-[#4C6057]">Valor total</p>
+              <p className="font-mono tabular-nums mt-1 text-2xl font-bold text-[#146C43]">
                 {formatCurrencyBrl(order.totalCents)}
               </p>
               {order.cardFeeCents > 0 ? (
-                <p className="mt-0.5 text-xs text-[#4B5D56]">
+                <p className="mt-0.5 text-xs text-[#4C6057]">
                   Subtotal {formatCurrencyBrl(order.subtotalCents)} + taxa cartão{" "}
                   {formatCurrencyBrl(order.cardFeeCents)}
                 </p>
               ) : null}
             </div>
-            <p className="mt-2 text-xs text-[#4B5D56]">
-              Forma escolhida:{" "}
-              <strong className="text-[#122620]">
+            <p className="mt-2 text-xs text-[#4C6057]">
+              Pagamento:{" "}
+              <strong className="text-[#0F231B]">
                 {PAYMENT_METHOD_LABEL[order.paymentMethod]}
               </strong>
             </p>
@@ -429,51 +431,51 @@ export function OrderDetailView({
         {order.status === "PAID" && order.receipt ? (
           <div
             aria-label="Comprovante do Pedido pago"
-            className="mt-6 rounded-2xl border border-[#166534]/30 bg-[#E8F5EC] p-5 sm:p-6"
+            className="mt-6 rounded-2xl border border-[#146C43]/30 bg-[#E6F4EC] p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold text-[#14532D]">
+              <h2 className="text-lg font-bold text-[#0F5434]">
                 Comprovante de participação confirmado
               </h2>
-              <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#166534]">
+              <span className="rounded-full border border-[#146C43]/20 bg-white px-3 py-1 text-xs font-semibold text-[#146C43]">
                 Pagamento aprovado
               </span>
             </div>
 
-            <dl className="mt-4 grid gap-3 rounded-xl border border-[#166534]/15 bg-white p-4 text-sm sm:grid-cols-2">
+            <dl className="mt-4 grid gap-3 rounded-xl border border-dashed border-[#146C43]/30 bg-white p-4 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-xs font-medium text-[#4B5D56]">Participante</dt>
-                <dd className="mt-0.5 font-semibold text-[#122620]">
+                <dt className="text-xs font-medium text-[#4C6057]">Participante</dt>
+                <dd className="mt-0.5 font-semibold text-[#0F231B]">
                   {order.receipt.participantName}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-[#4B5D56]">Campanha</dt>
-                <dd className="mt-0.5 font-semibold text-[#122620]">
+                <dt className="text-xs font-medium text-[#4C6057]">Campanha</dt>
+                <dd className="mt-0.5 font-semibold text-[#0F231B]">
                   {order.receipt.campaignTitle}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-[#4B5D56]">
+                <dt className="text-xs font-medium text-[#4C6057]">
                   Números garantidos
                 </dt>
-                <dd className="tabular-nums mt-0.5 font-semibold text-[#166534]">
+                <dd className="font-mono tabular-nums mt-0.5 font-semibold text-[#146C43]">
                   {order.receipt.numbers.join(", ")}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-[#4B5D56]">Valor pago</dt>
-                <dd className="tabular-nums mt-0.5 font-bold text-[#166534]">
+                <dt className="text-xs font-medium text-[#4C6057]">Valor pago</dt>
+                <dd className="font-mono tabular-nums mt-0.5 font-bold text-[#146C43]">
                   {formatCurrencyBrl(order.receipt.totalCents)}
                 </dd>
               </div>
-              <div className="sm:col-span-2">
-                <dt className="text-xs font-medium text-[#4B5D56]">
+              <div className="sm:col-span-2 border-t border-dashed border-[#DCE3DC] pt-3">
+                <dt className="text-xs font-medium text-[#4C6057]">
                   Confirmado em
                 </dt>
-                <dd className="tabular-nums mt-0.5 font-medium text-[#122620]">
+                <dd className="tabular-nums mt-0.5 font-medium text-[#0F231B]">
                   {formatDateTimePtBr(order.receipt.paidAt)} · Pedido{" "}
-                  <span className="font-mono">{order.receipt.publicCode}</span>
+                  <span className="font-mono font-semibold">{order.receipt.publicCode}</span>
                 </dd>
               </div>
             </dl>
@@ -482,7 +484,7 @@ export function OrderDetailView({
               <button
                 type="button"
                 onClick={() => void handleCopyReceipt()}
-                className="min-h-11 rounded-xl border border-[#166534] bg-white px-5 py-2.5 text-sm font-semibold text-[#166534] transition-colors hover:bg-[#F8F9F6]"
+                className="min-h-11 rounded-xl border border-[#146C43] bg-white px-5 py-2.5 text-sm font-semibold text-[#0F5434] transition-colors hover:bg-[#F4F6F3]"
               >
                 Copiar Comprovante
               </button>
@@ -490,20 +492,20 @@ export function OrderDetailView({
                 href={`https://wa.me/?text=${encodeURIComponent(order.receipt.shareText)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center rounded-xl bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+                className="inline-flex min-h-11 items-center rounded-xl bg-[#146C43] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434]"
               >
                 Compartilhar no WhatsApp
               </a>
               <Link
                 href="/meus-numeros"
-                className="inline-flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-[#14532D] hover:underline"
+                className="inline-flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-[#0F5434] hover:underline"
               >
                 Ver em Meus Números
               </Link>
               {copiedReceipt ? (
                 <span
                   role="status"
-                  className="text-sm font-semibold text-[#14532D]"
+                  className="text-sm font-semibold text-[#0F5434]"
                 >
                   Comprovante copiado!
                 </span>
@@ -517,16 +519,15 @@ export function OrderDetailView({
           <div className="mt-6 rounded-2xl border border-dashed border-[#0284C7] bg-[#F0F9FF] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-[#0369A1]">
+                <p className="text-xs font-semibold text-[#0369A1]">
                   Ambiente local de desenvolvimento
                 </p>
                 <h2 className="mt-1 text-base font-bold text-[#0C4A6E]">
                   Simulador Local de Pagamento
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-[#0369A1]">
-                  Recurso exclusivo para testes locais, bloqueado e oculto em
-                  produção. Aprova o Pedido instantaneamente sem movimentar
-                  dinheiro real.
+                  Disponível apenas em testes locais. Aprova o pedido na hora sem
+                  movimentar dinheiro real.
                 </p>
               </div>
               <button

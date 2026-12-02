@@ -141,7 +141,7 @@ function DailyRevenueChart({
                 width={barWidth}
                 height={barHeight}
                 rx={6}
-                fill={metric === "revenue" ? "#166534" : "#0369A1"}
+                fill={metric === "revenue" ? "#146C43" : "#0369A1"}
               />
               <text
                 x={x + barWidth / 2}
@@ -149,7 +149,7 @@ function DailyRevenueChart({
                 textAnchor="middle"
                 fontSize={10}
                 fontWeight={600}
-                fill="#122620"
+                fill="#0F231B"
               >
                 {valueLabel}
               </text>
@@ -159,7 +159,7 @@ function DailyRevenueChart({
                 textAnchor="middle"
                 fontSize={11}
                 fontWeight={600}
-                fill="#4B5D56"
+                fill="#4C6057"
               >
                 {point.label}
               </text>
@@ -277,17 +277,17 @@ export function OrganizerDashboardView({
   return (
     <div className="space-y-8">
       {/* Cabeçalho e seletor de Campanha e Período */}
-      <header className="flex flex-col gap-4 rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs lg:flex-row lg:items-end lg:justify-between">
+      <header className="ticket-card flex flex-col gap-4 p-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#166534]">
-            Visão da Liderança e Tesouraria
+          <p className="text-xs font-semibold text-[#146C43]">
+            Liderança e tesouraria
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#122620] sm:text-3xl">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#0F231B] sm:text-3xl">
             Dashboard Gerencial
           </h1>
-          <p className="mt-1 text-sm text-[#4B5D56]">
-            Acompanhe arrecadação confirmada, progresso da meta, meios de pagamento,
-            apoiadores e Participantes pagos.
+          <p className="mt-1 text-sm text-[#4C6057]">
+            Acompanhe arrecadação líquida, progresso da meta, meios de pagamento e ranking
+            de participantes.
           </p>
         </div>
 
@@ -295,7 +295,7 @@ export function OrganizerDashboardView({
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="dashboard-campaign-filter"
-              className="text-xs font-semibold text-[#122620]"
+              className="text-xs font-semibold text-[#0F231B]"
             >
               Escopo do Dashboard
             </label>
@@ -306,7 +306,7 @@ export function OrganizerDashboardView({
                 onChange={(event) => {
                   setSelectedCampaignId(event.target.value);
                 }}
-                className="flex-1 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-3 py-2 text-sm font-medium text-[#122620] focus:border-[#166534] focus:outline-none"
+                className="flex-1 rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] px-3 py-2 text-sm font-medium text-[#0F231B] focus:border-[#146C43] focus:outline-none"
               >
                 <option value="">Todas as Campanhas ({dashboard.campaigns.length})</option>
                 {dashboard.campaigns.map((campaign) => (
@@ -322,7 +322,7 @@ export function OrganizerDashboardView({
                   void fetchDashboard(selectedCampaignId, search, dateFrom, dateTo)
                 }
                 disabled={loading}
-                className="inline-flex items-center justify-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2 text-sm font-semibold text-[#122620] transition-colors hover:bg-[#F8F9F6] disabled:opacity-60"
+                className="inline-flex items-center justify-center rounded-xl border border-[#DCE3DC] bg-white px-4 py-2 text-sm font-semibold text-[#0F231B] transition-colors hover:bg-[#F4F6F3] disabled:opacity-60"
               >
                 {loading ? "Atualizando..." : "Atualizar"}
               </button>
@@ -333,7 +333,7 @@ export function OrganizerDashboardView({
             <div className="flex-1">
               <label
                 htmlFor="dashboard-date-from"
-                className="block text-[11px] font-semibold text-[#4B5D56]"
+                className="block text-[11px] font-semibold text-[#4C6057]"
               >
                 De (Brasília)
               </label>
@@ -342,13 +342,13 @@ export function OrganizerDashboardView({
                 type="date"
                 value={dateFrom}
                 onChange={(event) => setDateFrom(event.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-2.5 py-1.5 text-xs text-[#122620] focus:border-[#166534] focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] px-2.5 py-1.5 text-xs text-[#0F231B] focus:border-[#146C43] focus:outline-none"
               />
             </div>
             <div className="flex-1">
               <label
                 htmlFor="dashboard-date-to"
-                className="block text-[11px] font-semibold text-[#4B5D56]"
+                className="block text-[11px] font-semibold text-[#4C6057]"
               >
                 Até (Brasília)
               </label>
@@ -357,7 +357,7 @@ export function OrganizerDashboardView({
                 type="date"
                 value={dateTo}
                 onChange={(event) => setDateTo(event.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-2.5 py-1.5 text-xs text-[#122620] focus:border-[#166534] focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] px-2.5 py-1.5 text-xs text-[#0F231B] focus:border-[#146C43] focus:outline-none"
               />
             </div>
             {dateFrom || dateTo ? (
@@ -367,7 +367,7 @@ export function OrganizerDashboardView({
                   setDateFrom("");
                   setDateTo("");
                 }}
-                className="rounded-xl border border-[#E2E8E2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5D56] hover:bg-[#F8F9F6] hover:text-[#122620]"
+                className="rounded-xl border border-[#DCE3DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#4C6057] hover:bg-[#F4F6F3] hover:text-[#0F231B]"
               >
                 Limpar período
               </button>
@@ -375,12 +375,12 @@ export function OrganizerDashboardView({
           </div>
 
           {selectedCampaign ? (
-            <div className="flex items-center gap-3 text-xs text-[#4B5D56]">
+            <div className="flex items-center gap-3 text-xs text-[#4C6057]">
               <Link
                 href={`/organizador/campanhas/${selectedCampaign.id}/pedidos`}
-                className="font-semibold text-[#166534] hover:underline"
+                className="font-semibold text-[#146C43] hover:underline"
               >
-                Gerenciar Pedidos desta Campanha →
+                Gerenciar pedidos desta campanha
               </Link>
             </div>
           ) : null}
@@ -401,17 +401,17 @@ export function OrganizerDashboardView({
         aria-label="Indicadores Financeiros e Operacionais"
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <article className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5D56]">
-            Arrecadação Confirmada
+        <article className="ticket-card p-5">
+          <p className="text-xs font-semibold text-[#4C6057]">
+            Arrecadação confirmada
           </p>
-          <p className="mt-2 tabular-nums text-2xl font-bold text-[#166534]">
+          <p className="font-mono tabular-nums mt-2 text-2xl font-bold text-[#146C43]">
             {formatCurrencyBrl(kpis.confirmedNetCents)}
           </p>
-          <p className="mt-1 text-xs text-[#4B5D56]">
-            {kpis.paidOrdersCount} Pedido{kpis.paidOrdersCount === 1 ? "" : "s"} pago
-            {kpis.paidOrdersCount === 1 ? "" : "s"} • {kpis.uniqueSupportersCount}{" "}
-            Participante{kpis.uniqueSupportersCount === 1 ? "" : "s"}
+          <p className="mt-1 text-xs text-[#4C6057]">
+            {kpis.paidOrdersCount} pedido{kpis.paidOrdersCount === 1 ? "" : "s"} pago
+            {kpis.paidOrdersCount === 1 ? "" : "s"} · {kpis.uniqueSupportersCount}{" "}
+            participante{kpis.uniqueSupportersCount === 1 ? "" : "s"}
           </p>
           {kpis.confirmedCardFeeCents > 0 ? (
             <p className="mt-2 rounded-lg bg-[#F0F9FF] px-2.5 py-1 text-xs text-[#0369A1]">
@@ -421,80 +421,79 @@ export function OrganizerDashboardView({
           ) : null}
         </article>
 
-        <article className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5D56]">
-            Meta Financeira
+        <article className="ticket-card p-5">
+          <p className="text-xs font-semibold text-[#4C6057]">
+            Meta financeira
           </p>
           {kpis.goalCents !== null && kpis.goalProgressPercent !== null ? (
             <>
-              <p className="mt-2 tabular-nums text-2xl font-bold text-[#122620]">
+              <p className="font-mono tabular-nums mt-2 text-2xl font-bold text-[#0F231B]">
                 {formatPercentPtBr(kpis.goalProgressPercent)}
               </p>
-              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#E8F5EC]">
+              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#E6F4EC]">
                 <div
-                  className="h-full rounded-full bg-[#166534] transition-all"
+                  className="h-full rounded-full bg-[#146C43] transition-all"
                   style={{ width: `${goalBarWidth}%` }}
                 />
               </div>
-              <p className="mt-2 text-xs text-[#4B5D56]">
+              <p className="mt-2 text-xs text-[#4C6057]">
                 {formatCurrencyBrl(kpis.goalAchievedCents)} de{" "}
                 {formatCurrencyBrl(kpis.goalCents)}
               </p>
             </>
           ) : (
             <>
-              <p className="mt-2 text-lg font-semibold text-[#4B5D56]">Sem meta</p>
-              <p className="mt-1 text-xs text-[#4B5D56]">
-                Defina uma meta financeira ao editar a Campanha para acompanhar o
-                progresso percentual.
+              <p className="mt-2 text-lg font-semibold text-[#4C6057]">Sem meta</p>
+              <p className="mt-1 text-xs text-[#4C6057]">
+                Defina uma meta financeira ao editar a campanha para acompanhar o progresso.
               </p>
             </>
           )}
         </article>
 
-        <article className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5D56]">
-            Números & Reservas Ativas
+        <article className="ticket-card p-5">
+          <p className="text-xs font-semibold text-[#4C6057]">
+            Números e reservas ativas
           </p>
-          <p className="mt-2 tabular-nums text-2xl font-bold text-[#122620]">
+          <p className="font-mono tabular-nums mt-2 text-2xl font-bold text-[#0F231B]">
             {kpis.paidNumbersCount}
-            <span className="text-sm font-medium text-[#4B5D56]">
+            <span className="text-sm font-medium text-[#4C6057]">
               {" "}
               / {kpis.totalNumbersCapacity}
             </span>
           </p>
-          <p className="mt-1 text-xs text-[#4B5D56]">
-            Números confirmados como Pagos
+          <p className="mt-1 text-xs text-[#4C6057]">
+            Números confirmados como pagos
           </p>
           <p className="mt-2 rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-xs font-medium text-[#92400E]">
-            Em Reservas ativas: {formatCurrencyBrl(kpis.pendingReservedCents)} (
-            {kpis.pendingReservedOrdersCount} Pedido
+            Em reservas ativas: {formatCurrencyBrl(kpis.pendingReservedCents)} (
+            {kpis.pendingReservedOrdersCount} pedido
             {kpis.pendingReservedOrdersCount === 1 ? "" : "s"}, {kpis.reservedNumbersCount}{" "}
-            Números)
+            números)
           </p>
         </article>
 
-        <article className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5D56]">
-            Ticket Médio & Conversão
+        <article className="ticket-card p-5">
+          <p className="text-xs font-semibold text-[#4C6057]">
+            Ticket médio e conversão
           </p>
-          <p className="mt-2 tabular-nums text-2xl font-bold text-[#122620]">
+          <p className="font-mono tabular-nums mt-2 text-2xl font-bold text-[#0F231B]">
             {formatCurrencyBrl(kpis.averageTicketCents)}
           </p>
-          <p className="mt-1 text-xs text-[#4B5D56]">
-            Valor médio líquido por Pedido pago
+          <p className="mt-1 text-xs text-[#4C6057]">
+            Valor médio líquido por pedido pago
           </p>
-          <div className="mt-2 rounded-lg bg-[#F8F9F6] px-2.5 py-1.5 text-xs text-[#122620]">
+          <div className="mt-2 rounded-lg bg-[#F4F6F3] px-2.5 py-1.5 text-xs text-[#0F231B]">
             <span className="font-semibold">
               Conversão:{" "}
               {kpis.conversionRatePercent !== null
                 ? formatPercentPtBr(kpis.conversionRatePercent)
                 : "—"}
             </span>
-            <span className="block text-[#4B5D56]">
+            <span className="block text-[#4C6057]">
               {finalizedOrdersCount > 0
                 ? `${kpis.paidOrdersCount} pagos vs. ${kpis.expiredOrdersCount} expirados e ${kpis.cancelledOrdersCount} cancelados`
-                : "Sem Pedidos finalizados ainda"}
+                : "Sem pedidos finalizados ainda"}
             </span>
           </div>
         </article>
@@ -504,23 +503,23 @@ export function OrganizerDashboardView({
       <div className="grid gap-6 lg:grid-cols-3">
         <section
           aria-label="Evolução Diária de Vendas"
-          className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs lg:col-span-2"
+          className="ticket-card p-6 lg:col-span-2"
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-[#122620]">Evolução Diária</h2>
-              <p className="text-xs text-[#4B5D56]">
+              <h2 className="text-lg font-bold text-[#0F231B]">Evolução diária</h2>
+              <p className="text-xs text-[#4C6057]">
                 Pedidos confirmados agrupados por dia no horário de Brasília (BRT).
               </p>
             </div>
-            <div className="inline-flex rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-1 text-xs font-semibold">
+            <div className="inline-flex rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] p-1 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setChartMetric("revenue")}
                 className={`rounded-lg px-3 py-1.5 transition-colors ${
                   chartMetric === "revenue"
-                    ? "bg-[#166534] text-white"
-                    : "text-[#4B5D56] hover:text-[#122620]"
+                    ? "bg-[#146C43] text-white"
+                    : "text-[#4C6057] hover:text-[#0F231B]"
                 }`}
               >
                 Arrecadação (R$)
@@ -531,7 +530,7 @@ export function OrganizerDashboardView({
                 className={`rounded-lg px-3 py-1.5 transition-colors ${
                   chartMetric === "numbers"
                     ? "bg-[#0369A1] text-white"
-                    : "text-[#4B5D56] hover:text-[#122620]"
+                    : "text-[#4C6057] hover:text-[#0F231B]"
                 }`}
               >
                 Números pagos
@@ -544,18 +543,18 @@ export function OrganizerDashboardView({
 
         <section
           aria-label="Quebra por Forma de Pagamento"
-          className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs"
+          className="ticket-card p-6"
         >
-          <h2 className="text-lg font-bold text-[#122620]">Formas de Pagamento</h2>
-          <p className="mt-0.5 text-xs text-[#4B5D56]">
-            Distribuição líquida dos Pedidos confirmados entre Pix, Cartão e Dinheiro.
+          <h2 className="text-lg font-bold text-[#0F231B]">Formas de pagamento</h2>
+          <p className="mt-0.5 text-xs text-[#4C6057]">
+            Distribuição líquida entre Pix, cartão e dinheiro.
           </p>
 
           <div className="mt-5 space-y-4">
             {dashboard.paymentMethods.map((item) => (
               <div
                 key={item.method}
-                className="rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-3.5"
+                className="rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
@@ -563,24 +562,24 @@ export function OrganizerDashboardView({
                   >
                     {PAYMENT_METHOD_LABELS[item.method]}
                   </span>
-                  <span className="tabular-nums text-sm font-bold text-[#122620]">
+                  <span className="font-mono tabular-nums text-sm font-bold text-[#0F231B]">
                     {formatCurrencyBrl(item.netCents)}
                   </span>
                 </div>
 
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E2E8E2]">
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#DCE3DC]">
                   <div
                     className={`h-full rounded-full ${PAYMENT_METHOD_BAR_COLOR[item.method]}`}
                     style={{ width: `${Math.min(100, Math.max(0, item.sharePercent))}%` }}
                   />
                 </div>
 
-                <div className="mt-2 flex items-center justify-between text-xs text-[#4B5D56]">
+                <div className="mt-2 flex items-center justify-between text-xs text-[#4C6057]">
                   <span>
-                    {item.ordersCount} Pedido{item.ordersCount === 1 ? "" : "s"} •{" "}
-                    {item.numbersCount} Número{item.numbersCount === 1 ? "" : "s"}
+                    {item.ordersCount} pedido{item.ordersCount === 1 ? "" : "s"} ·{" "}
+                    {item.numbersCount} número{item.numbersCount === 1 ? "" : "s"}
                   </span>
-                  <span className="font-semibold text-[#122620]">
+                  <span className="font-mono font-semibold text-[#0F231B]">
                     {formatPercentPtBr(item.sharePercent)}
                   </span>
                 </div>
@@ -599,28 +598,27 @@ export function OrganizerDashboardView({
       {/* Ranking de maiores apoiadores */}
       <section
         aria-label="Ranking de Maiores Apoiadores"
-        className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs"
+        className="ticket-card p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-[#122620]">
-              Ranking de Maiores Apoiadores
+            <h2 className="text-lg font-bold text-[#0F231B]">
+              Ranking de maiores apoiadores
             </h2>
-            <p className="text-xs text-[#4B5D56]">
-              Participantes ordenados pelo total confirmado e quantidade de Números
-              adquiridos.
+            <p className="text-xs text-[#4C6057]">
+              Participantes ordenados pelo valor líquido confirmado.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-[#E8F5EC] px-3 py-1 text-xs font-semibold text-[#166534]">
-              {dashboard.topSupporters.length} Participante
+            <span className="rounded-full bg-[#E6F4EC] px-3 py-1 text-xs font-semibold text-[#0F5434]">
+              {dashboard.topSupporters.length} participante
               {dashboard.topSupporters.length === 1 ? "" : "s"}
             </span>
             {dashboard.topSupporters.length > 12 ? (
               <button
                 type="button"
                 onClick={() => setShowAllSupporters((prev) => !prev)}
-                className="rounded-full border border-[#E2E8E2] bg-white px-3 py-1 text-xs font-semibold text-[#122620] hover:bg-[#F8F9F6]"
+                className="rounded-full border border-[#DCE3DC] bg-white px-3 py-1 text-xs font-semibold text-[#0F231B] hover:bg-[#F4F6F3]"
               >
                 {showAllSupporters
                   ? "Mostrar top 12"
@@ -631,42 +629,42 @@ export function OrganizerDashboardView({
         </div>
 
         {dashboard.topSupporters.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-[#E2E8E2] bg-[#F8F9F6] px-4 py-6 text-center text-sm text-[#4B5D56]">
-            Nenhum Participante com Pedido pago neste escopo ainda.
+          <p className="mt-4 rounded-xl border border-dashed border-[#DCE3DC] bg-[#F4F6F3] px-4 py-6 text-center text-sm text-[#4C6057]">
+            Nenhum participante com pedido pago neste escopo ainda.
           </p>
         ) : (
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visibleSupporters.map((supporter, index) => (
               <article
                 key={supporter.participantWhatsapp}
-                className="flex items-start justify-between gap-3 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-4"
+                className="flex items-start justify-between gap-3 rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] p-4"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#166534] text-xs font-bold text-white">
+                    <span className="font-mono inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#146C43] text-xs font-bold text-white">
                       {index + 1}
                     </span>
-                    <p className="truncate text-sm font-bold text-[#122620]">
+                    <p className="truncate text-sm font-bold text-[#0F231B]">
                       {supporter.participantName}
                     </p>
                   </div>
-                  <p className="mt-1 text-xs text-[#4B5D56]">
+                  <p className="mt-1 text-xs text-[#4C6057]">
                     {formatWhatsappDisplay(supporter.participantWhatsapp)}
                   </p>
-                  <p className="mt-1 text-xs text-[#4B5D56]">
-                    {supporter.numbersCount} Número
-                    {supporter.numbersCount === 1 ? "" : "s"} • {supporter.ordersCount}{" "}
-                    Pedido{supporter.ordersCount === 1 ? "" : "s"}
+                  <p className="mt-1 text-xs text-[#4C6057]">
+                    {supporter.numbersCount} número
+                    {supporter.numbersCount === 1 ? "" : "s"} · {supporter.ordersCount}{" "}
+                    pedido{supporter.ordersCount === 1 ? "" : "s"}
                     {!selectedCampaignId
-                      ? ` • ${supporter.campaignsCount} Campanha${supporter.campaignsCount === 1 ? "" : "s"}`
+                      ? ` · ${supporter.campaignsCount} campanha${supporter.campaignsCount === 1 ? "" : "s"}`
                       : ""}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="tabular-nums text-sm font-bold text-[#166534]">
+                  <p className="font-mono tabular-nums text-sm font-bold text-[#146C43]">
                     {formatCurrencyBrl(supporter.netPaidCents)}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#4B5D56]">
+                  <p className="mt-0.5 text-[11px] text-[#4C6057]">
                     Último: {formatDateTimeBr(supporter.lastPaidAt)}
                   </p>
                 </div>
@@ -679,15 +677,15 @@ export function OrganizerDashboardView({
       {/* Tabela pesquisável de Participantes pagos */}
       <section
         aria-label="Participantes Pagos"
-        className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs"
+        className="ticket-card p-6"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-bold text-[#122620]">
-              Participantes Confirmados (Pagos)
+            <h2 className="text-lg font-bold text-[#0F231B]">
+              Participantes confirmados
             </h2>
-            <p className="text-xs text-[#4B5D56]">
-              Pesquise por nome, WhatsApp, Campanha, código do Pedido ou Número específico.
+            <p className="text-xs text-[#4C6057]">
+              Pesquise por nome, WhatsApp, campanha, código do pedido ou número.
             </p>
           </div>
 
@@ -701,40 +699,40 @@ export function OrganizerDashboardView({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Buscar nome, WhatsApp, número..."
-              className="w-full rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-3.5 py-2 text-sm text-[#122620] placeholder:text-[#64748B] focus:border-[#166534] focus:outline-none"
+              className="w-full rounded-xl border border-[#DCE3DC] bg-[#F4F6F3] px-3.5 py-2 text-sm text-[#0F231B] placeholder:text-[#4C6057]/70 focus:border-[#146C43] focus:outline-none"
             />
           </div>
         </div>
 
         {dashboard.paidOrders.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed border-[#E2E8E2] bg-[#F8F9F6] px-4 py-8 text-center text-sm text-[#4B5D56]">
+          <p className="mt-4 rounded-xl border border-dashed border-[#DCE3DC] bg-[#F4F6F3] px-4 py-8 text-center text-sm text-[#4C6057]">
             {search.trim()
-              ? "Nenhum Pedido pago encontrado para a pesquisa informada."
-              : "Ainda não existem Pedidos pagos neste escopo."}
+              ? "Nenhum pedido pago encontrado para essa busca."
+              : "Ainda não existem pedidos pagos neste escopo."}
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#E2E8E2] text-xs font-semibold uppercase tracking-wide text-[#4B5D56]">
+                <tr className="border-b border-[#DCE3DC] text-xs font-semibold text-[#4C6057]">
                   <th className="py-3 pr-4">Participante</th>
                   <th className="py-3 pr-4">Campanha</th>
                   <th className="py-3 pr-4">Números</th>
                   <th className="py-3 pr-4">Pagamento</th>
-                  <th className="py-3 pr-4 text-right">Valor Pago</th>
+                  <th className="py-3 pr-4 text-right">Valor pago</th>
                   <th className="py-3 text-right">Confirmação</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8E2]">
+              <tbody className="divide-y divide-[#DCE3DC]">
                 {dashboard.paidOrders.map((order) => (
-                  <tr key={order.id} className="align-top hover:bg-[#F8F9F6]/70">
+                  <tr key={order.id} className="align-top hover:bg-[#F4F6F3]/70">
                     <td className="py-3.5 pr-4">
-                      <p className="font-semibold text-[#122620]">
+                      <p className="font-semibold text-[#0F231B]">
                         {order.participantName}
                       </p>
-                      <p className="text-xs text-[#4B5D56]">
-                        {formatWhatsappDisplay(order.participantWhatsapp)} •{" "}
-                        <code className="rounded bg-[#F1F5F9] px-1 py-0.5 text-[11px] text-[#122620]">
+                      <p className="text-xs text-[#4C6057]">
+                        {formatWhatsappDisplay(order.participantWhatsapp)} ·{" "}
+                        <code className="rounded bg-[#EEF2F6] px-1 py-0.5 text-[11px] text-[#0F231B]">
                           {order.publicCode}
                         </code>
                       </p>
@@ -742,7 +740,7 @@ export function OrganizerDashboardView({
                     <td className="py-3.5 pr-4">
                       <Link
                         href={`/organizador/campanhas/${order.campaignId}/pedidos`}
-                        className="font-medium text-[#166534] hover:underline"
+                        className="font-medium text-[#146C43] hover:underline"
                       >
                         {order.campaignTitle}
                       </Link>
@@ -752,7 +750,7 @@ export function OrganizerDashboardView({
                         {order.numbers.map((item) => (
                           <span
                             key={item.number}
-                            className="inline-flex rounded-md border border-[#BBF7D0] bg-[#E8F5EC] px-1.5 py-0.5 tabular-nums text-xs font-semibold text-[#166534]"
+                            className="font-mono inline-flex rounded-md border border-[#BBF7D0] bg-[#E6F4EC] px-1.5 py-0.5 tabular-nums text-xs font-semibold text-[#0F5434]"
                           >
                             {item.label}
                           </span>
@@ -767,7 +765,7 @@ export function OrganizerDashboardView({
                       </span>
                     </td>
                     <td className="py-3.5 pr-4 text-right">
-                      <span className="tabular-nums font-bold text-[#122620]">
+                      <span className="font-mono tabular-nums font-bold text-[#0F231B]">
                         {formatCurrencyBrl(order.totalCents)}
                       </span>
                       {order.cardFeeCents > 0 ? (
@@ -776,7 +774,7 @@ export function OrganizerDashboardView({
                         </span>
                       ) : null}
                     </td>
-                    <td className="py-3.5 text-right text-xs text-[#4B5D56]">
+                    <td className="py-3.5 text-right text-xs text-[#4C6057]">
                       {formatDateTimeBr(order.paidAt)}
                     </td>
                   </tr>
