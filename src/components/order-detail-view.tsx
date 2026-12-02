@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { formatCurrencyBrl, type PublicOrderDetail } from "@/core/client";
-import { ORDER_STATUS_BADGE, formatDateTimePtBr } from "@/lib/order-presentation";
+import {
+  ORDER_STATUS_BADGE,
+  PAYMENT_METHOD_LABEL,
+  formatDateTimePtBr,
+} from "@/lib/order-presentation";
 
 interface OrderDetailViewProps {
   initialOrder: PublicOrderDetail;
@@ -210,11 +214,17 @@ export function OrderDetailView({
               <p className="tabular-nums mt-1 text-2xl font-bold text-[#166534]">
                 {formatCurrencyBrl(order.totalCents)}
               </p>
+              {order.cardFeeCents > 0 ? (
+                <p className="mt-0.5 text-xs text-[#4B5D56]">
+                  Subtotal {formatCurrencyBrl(order.subtotalCents)} + taxa cartão{" "}
+                  {formatCurrencyBrl(order.cardFeeCents)}
+                </p>
+              ) : null}
             </div>
             <p className="mt-2 text-xs text-[#4B5D56]">
               Forma escolhida:{" "}
               <strong className="text-[#122620]">
-                {order.paymentMethod === "PIX" ? "Pix" : "Dinheiro"}
+                {PAYMENT_METHOD_LABEL[order.paymentMethod]}
               </strong>
             </p>
           </div>
@@ -302,6 +312,50 @@ export function OrderDetailView({
                 </div>
               </div>
             ) : null}
+          </div>
+        ) : null}
+
+        {/* Checkout Pro do Mercado Pago (Cartão) */}
+        {order.status === "RESERVED" && order.paymentMethod === "CARD" ? (
+          <div className="mt-6 rounded-2xl border border-[#0284C7]/30 bg-[#F0F9FF] p-5 sm:p-6">
+            <h2 className="text-lg font-bold text-[#122620]">
+              Pague com Cartão no Mercado Pago
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#4B5D56]">
+              Finalize o pagamento seguro de{" "}
+              <strong className="text-[#122620]">
+                {formatCurrencyBrl(order.totalCents)}
+              </strong>{" "}
+              (em até{" "}
+              <strong className="text-[#122620]">
+                {order.cardMaxInstallments}x
+              </strong>
+              ) diretamente no Checkout Pro do Mercado Pago. Após a aprovação, você
+              retornará para esta página e seu{" "}
+              <strong className="text-[#122620]">Comprovante</strong> será
+              exibido automaticamente.
+            </p>
+            {order.checkoutUrl ? (
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <a
+                  href={order.checkoutUrl}
+                  className="inline-flex min-h-11 items-center rounded-xl bg-[#166534] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#14532D]"
+                >
+                  Pagar com Cartão no Mercado Pago
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void refreshOrder()}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-semibold text-[#122620] hover:bg-[#F8F9F6]"
+                >
+                  Já paguei, atualizar status
+                </button>
+              </div>
+            ) : (
+              <p className="mt-3 text-xs font-medium text-[#991B1B]">
+                O link do Checkout Pro não está disponível para este Pedido.
+              </p>
+            )}
           </div>
         ) : null}
 

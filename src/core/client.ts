@@ -1,4 +1,6 @@
 export {
+  calculateCardFeeCents,
+  formatBasisPointsPercent,
   formatCurrencyBrl,
   formatDateTimeBr,
   formatNumberLabel,

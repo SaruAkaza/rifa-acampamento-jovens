@@ -56,3 +56,36 @@ export function formatDateTimeBr(iso: string): string {
     minute: "2-digit",
   }).format(new Date(iso));
 }
+
+/**
+ * Calcula a taxa opcional de cartão em centavos inteiros a partir de pontos-base
+ * (ex.: 499 = 4,99%), sempre usando arredondamento inteiro no servidor.
+ */
+export function calculateCardFeeCents(
+  subtotalCents: number,
+  cardFeeBasisPoints: number,
+): number {
+  if (
+    !Number.isInteger(subtotalCents) ||
+    subtotalCents <= 0 ||
+    !Number.isInteger(cardFeeBasisPoints) ||
+    cardFeeBasisPoints <= 0
+  ) {
+    return 0;
+  }
+  return Math.round((subtotalCents * cardFeeBasisPoints) / 10_000);
+}
+
+/**
+ * Formata pontos-base inteiros em percentual legível em pt-BR (ex.: 499 -> "4,99%", 500 -> "5%").
+ */
+export function formatBasisPointsPercent(basisPoints: number): string {
+  if (!Number.isFinite(basisPoints) || basisPoints <= 0) {
+    return "0%";
+  }
+  const percent = basisPoints / 100;
+  if (Number.isInteger(percent)) {
+    return `${percent}%`;
+  }
+  return `${percent.toFixed(2).replace(/0+$/, "").replace(".", ",")}%`;
+}

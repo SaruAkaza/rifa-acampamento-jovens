@@ -1,4 +1,10 @@
-import type { OrderStatus } from "@/core/client";
+import type { OrderStatus, PaymentMethod } from "@/core/client";
+
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  PIX: "Pix",
+  CARD: "Cartão",
+  CASH: "Dinheiro",
+};
 
 export const ORDER_STATUS_BADGE: Record<
   OrderStatus,

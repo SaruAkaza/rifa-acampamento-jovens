@@ -22,10 +22,32 @@ function formatCentsAsInput(cents: number): string {
 }
 
 function parseReaisToCents(raw: string): number {
-  const normalized = raw.trim().replace(/\s+/g, "").replace(",", ".");
+  const compact = raw.trim().replace(/\s+/g, "");
+  const normalized = compact.includes(",")
+    ? compact.replace(/\./g, "").replace(",", ".")
+    : compact;
   const parsed = Number(normalized);
   if (!Number.isFinite(parsed) || parsed <= 0) {
     return 0;
+  }
+  return Math.round(parsed * 100);
+}
+
+function formatBasisPointsAsInput(basisPoints: number): string {
+  if (!basisPoints) {
+    return "0";
+  }
+  return (basisPoints / 100).toFixed(2).replace(".", ",");
+}
+
+function parsePercentToBasisPoints(raw: string): number {
+  const normalized = raw.trim().replace(/\s+/g, "").replace(",", ".");
+  if (!normalized) {
+    return 0;
+  }
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed)) {
+    return Number.NaN;
   }
   return Math.round(parsed * 100);
 }
@@ -67,6 +89,18 @@ export function CampaignEditorForm({
   );
   const [acceptsCash, setAcceptsCash] = useState<boolean>(
     initialCampaign?.acceptsCash ?? true,
+  );
+  const [acceptsCard, setAcceptsCard] = useState<boolean>(
+    initialCampaign?.acceptsCard ?? false,
+  );
+  const [cardMaxInstallments, setCardMaxInstallments] = useState(
+    String(initialCampaign?.cardMaxInstallments ?? 12),
+  );
+  const [cardFeePercent, setCardFeePercent] = useState(
+    formatBasisPointsAsInput(initialCampaign?.cardFeeBasisPoints ?? 0),
+  );
+  const [goalReais, setGoalReais] = useState(
+    initialCampaign?.goalCents ? formatCentsAsInput(initialCampaign.goalCents) : "",
   );
   const [pixKey, setPixKey] = useState(initialCampaign?.pixKey ?? "");
   const [pixReceiverName, setPixReceiverName] = useState(
@@ -198,6 +232,10 @@ export function CampaignEditorForm({
         : `/api/organizador/campanhas/${initialCampaign?.id}`;
     const method = mode === "create" ? "POST" : "PATCH";
 
+    const trimmedGoal = goalReais.trim();
+    const parsedGoalCents = trimmedGoal ? parseReaisToCents(trimmedGoal) : null;
+    const usesMercadoPago = pixMode === "AUTOMATIC" || acceptsCard;
+
     try {
       const response = await fetch(endpoint, {
         method,
@@ -219,11 +257,14 @@ export function CampaignEditorForm({
           ),
           pixMode,
           acceptsCash,
+          acceptsCard,
+          cardMaxInstallments: Number.parseInt(cardMaxInstallments, 10),
+          cardFeeBasisPoints: parsePercentToBasisPoints(cardFeePercent),
+          goalCents: parsedGoalCents,
           pixKey: pixKey.trim() || null,
           pixReceiverName: pixReceiverName.trim() || null,
           pixReceiverCity: pixReceiverCity.trim() || null,
-          automaticPixProvider:
-            pixMode === "AUTOMATIC" ? automaticPixProvider : null,
+          automaticPixProvider: usesMercadoPago ? automaticPixProvider : null,
           automaticPixAccessToken: automaticPixAccessToken.trim() || null,
           automaticPixWebhookSecret: automaticPixWebhookSecret.trim() || null,
           clearAutomaticPixWebhookSecret,
@@ -493,6 +534,23 @@ export function CampaignEditorForm({
               className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
             />
           </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="campaign-goal"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Meta financeira da Campanha (R$, opcional)
+            </label>
+            <input
+              id="campaign-goal"
+              type="text"
+              value={goalReais}
+              onChange={(event) => setGoalReais(event.target.value)}
+              placeholder="Ex.: 5000,00 (deixe em branco se não houver meta)"
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
         </div>
       </section>
 
@@ -617,11 +675,12 @@ export function CampaignEditorForm({
 
       <section className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs">
         <h2 className="text-lg font-bold text-[#122620]">
-          Modo de Pix e Pagamento em Dinheiro
+          Meios de Pagamento (Pix, Cartão e Dinheiro)
         </h2>
         <p className="mt-1 text-sm text-[#4B5D56]">
           Escolha entre Pix Estático (taxa zero e conferência manual) ou Pix Automático
-          com baixa instantânea. Credenciais nunca são expostas nas páginas públicas.
+          com baixa instantânea. Você também pode habilitar pagamento com Cartão via
+          Mercado Pago Checkout Pro e pagamento presencial em Dinheiro.
         </p>
 
         <div className="mt-5 space-y-5">
@@ -730,96 +789,171 @@ export function CampaignEditorForm({
                 />
               </div>
             </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label
-                  htmlFor="campaign-automatic-pix-provider"
-                  className="mb-1.5 block text-sm font-medium text-[#122620]"
-                >
-                  Provedor de Pix Automático
-                </label>
-                <select
-                  id="campaign-automatic-pix-provider"
-                  value={automaticPixProvider}
-                  onChange={(event) =>
-                    setAutomaticPixProvider(event.target.value as AutomaticPixProvider)
-                  }
-                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
-                >
-                  <option value="MERCADO_PAGO">Mercado Pago</option>
-                </select>
-              </div>
+          ) : null}
 
-              <div>
-                <label
-                  htmlFor="campaign-automatic-pix-token"
-                  className="mb-1.5 block text-sm font-medium text-[#122620]"
-                >
-                  Access Token do provedor
-                </label>
-                <input
-                  id="campaign-automatic-pix-token"
-                  type="password"
-                  autoComplete="new-password"
-                  value={automaticPixAccessToken}
-                  onChange={(event) => setAutomaticPixAccessToken(event.target.value)}
-                  placeholder={
-                    initialCampaign?.hasAutomaticPixAccessToken
-                      ? "Configurado (deixe em branco para manter)"
-                      : "Cole o Access Token"
-                  }
-                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
-                />
-                {initialCampaign?.hasAutomaticPixAccessToken ? (
-                  <p className="mt-1 text-xs text-[#166534]">
-                    Token já configurado; deixe em branco para manter o atual.
-                  </p>
-                ) : null}
-              </div>
+          <div className="rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-4 space-y-4">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-[#122620]">
+              <input
+                type="checkbox"
+                checked={acceptsCard}
+                onChange={(event) => setAcceptsCard(event.target.checked)}
+                className="h-4 w-4 rounded border-[#CBD5E1] accent-[#166534]"
+              />
+              <span>
+                Aceitar pagamento com Cartão (Mercado Pago Checkout Pro)
+              </span>
+            </label>
 
-              <div>
-                <label
-                  htmlFor="campaign-automatic-pix-webhook-secret"
-                  className="mb-1.5 block text-sm font-medium text-[#122620]"
-                >
-                  Segredo do webhook (opcional)
-                </label>
-                <input
-                  id="campaign-automatic-pix-webhook-secret"
-                  type="password"
-                  autoComplete="new-password"
-                  disabled={clearAutomaticPixWebhookSecret}
-                  value={automaticPixWebhookSecret}
-                  onChange={(event) =>
-                    setAutomaticPixWebhookSecret(event.target.value)
-                  }
-                  placeholder={
-                    initialCampaign?.hasAutomaticPixWebhookSecret
-                      ? "Configurado (deixe em branco para manter)"
-                      : "Opcional"
-                  }
-                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] disabled:bg-[#F1F5F9]"
-                />
-                {initialCampaign?.hasAutomaticPixWebhookSecret ? (
-                  <label className="mt-1.5 flex items-center gap-2 text-xs text-[#4B5D56]">
-                    <input
-                      type="checkbox"
-                      checked={clearAutomaticPixWebhookSecret}
-                      onChange={(event) => {
-                        setClearAutomaticPixWebhookSecret(event.target.checked);
-                        if (event.target.checked) {
-                          setAutomaticPixWebhookSecret("");
-                        }
-                      }}
-                      className="h-3.5 w-3.5 rounded border-[#CBD5E1] accent-[#166534]"
-                    />
-                    <span>Remover segredo do webhook salvo</span>
+            {acceptsCard ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="campaign-card-installments"
+                    className="mb-1.5 block text-sm font-medium text-[#122620]"
+                  >
+                    Máximo de parcelas (1x a 12x)
                   </label>
-                ) : null}
+                  <select
+                    id="campaign-card-installments"
+                    value={cardMaxInstallments}
+                    onChange={(event) => setCardMaxInstallments(event.target.value)}
+                    className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                  >
+                    {Array.from({ length: 12 }, (_, idx) => idx + 1).map((n) => (
+                      <option key={n} value={String(n)}>
+                        Até {n}x
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="campaign-card-fee"
+                    className="mb-1.5 block text-sm font-medium text-[#122620]"
+                  >
+                    Repasse de taxa do cartão (%, padrão 0)
+                  </label>
+                  <input
+                    id="campaign-card-fee"
+                    type="text"
+                    value={cardFeePercent}
+                    onChange={(event) => setCardFeePercent(event.target.value)}
+                    placeholder="0 ou 4,99"
+                    className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                  />
+                  <p className="mt-1 text-xs text-[#4B5D56]">
+                    Deixe 0 para a igreja absorver a taxa sem acréscimo ao Participante.
+                  </p>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {pixMode === "AUTOMATIC" || acceptsCard ? (
+            <div className="rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-4 space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#122620]">
+                  Credenciais do Mercado Pago
+                </h3>
+                <p className="text-xs text-[#4B5D56]">
+                  {pixMode === "AUTOMATIC" && acceptsCard
+                    ? "Usadas tanto para o Pix Automático quanto para o Checkout Pro de Cartão."
+                    : acceptsCard
+                      ? "Obrigatórias ao publicar Campanha com Cartão ativo, mesmo usando Pix Estático."
+                      : "Usadas para cobrança dinâmica de Pix Automático e webhook."}
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="campaign-automatic-pix-provider"
+                    className="mb-1.5 block text-sm font-medium text-[#122620]"
+                  >
+                    Provedor
+                  </label>
+                  <select
+                    id="campaign-automatic-pix-provider"
+                    value={automaticPixProvider}
+                    onChange={(event) =>
+                      setAutomaticPixProvider(event.target.value as AutomaticPixProvider)
+                    }
+                    className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                  >
+                    <option value="MERCADO_PAGO">Mercado Pago</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="campaign-automatic-pix-token"
+                    className="mb-1.5 block text-sm font-medium text-[#122620]"
+                  >
+                    Access Token do Mercado Pago
+                  </label>
+                  <input
+                    id="campaign-automatic-pix-token"
+                    type="password"
+                    autoComplete="new-password"
+                    value={automaticPixAccessToken}
+                    onChange={(event) => setAutomaticPixAccessToken(event.target.value)}
+                    placeholder={
+                      initialCampaign?.hasAutomaticPixAccessToken
+                        ? "Configurado (deixe em branco para manter)"
+                        : "Cole o Access Token"
+                    }
+                    className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                  />
+                  {initialCampaign?.hasAutomaticPixAccessToken ? (
+                    <p className="mt-1 text-xs text-[#166534]">
+                      Token já configurado; deixe em branco para manter o atual.
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="campaign-automatic-pix-webhook-secret"
+                    className="mb-1.5 block text-sm font-medium text-[#122620]"
+                  >
+                    Segredo do webhook (opcional)
+                  </label>
+                  <input
+                    id="campaign-automatic-pix-webhook-secret"
+                    type="password"
+                    autoComplete="new-password"
+                    disabled={clearAutomaticPixWebhookSecret}
+                    value={automaticPixWebhookSecret}
+                    onChange={(event) =>
+                      setAutomaticPixWebhookSecret(event.target.value)
+                    }
+                    placeholder={
+                      initialCampaign?.hasAutomaticPixWebhookSecret
+                        ? "Configurado (deixe em branco para manter)"
+                        : "Opcional"
+                    }
+                    className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] disabled:bg-[#F1F5F9]"
+                  />
+                  {initialCampaign?.hasAutomaticPixWebhookSecret ? (
+                    <label className="mt-1.5 flex items-center gap-2 text-xs text-[#4B5D56]">
+                      <input
+                        type="checkbox"
+                        checked={clearAutomaticPixWebhookSecret}
+                        onChange={(event) => {
+                          setClearAutomaticPixWebhookSecret(event.target.checked);
+                          if (event.target.checked) {
+                            setAutomaticPixWebhookSecret("");
+                          }
+                        }}
+                        className="h-3.5 w-3.5 rounded border-[#CBD5E1] accent-[#166534]"
+                      />
+                      <span>Remover segredo do webhook salvo</span>
+                    </label>
+                  ) : null}
+                </div>
               </div>
             </div>
-          )}
+          ) : null}
 
           <label className="flex items-center gap-2.5 pt-1 text-sm font-medium text-[#122620]">
             <input

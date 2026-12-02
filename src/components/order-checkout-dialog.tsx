@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import {
+  calculateCardFeeCents,
+  formatBasisPointsPercent,
   formatCurrencyBrl,
   formatNumberLabel,
   type PaymentMethod,
@@ -17,6 +19,9 @@ interface OrderCheckoutDialogProps {
   totalCents: number;
   reservationExpirationMinutes: number;
   acceptsCash: boolean;
+  acceptsCard: boolean;
+  cardFeeBasisPoints: number;
+  cardMaxInstallments: number;
   onClose: () => void;
   onSuccess: (order: PublicOrderDetail) => void;
   onUnavailableConflict: (unavailableNumbers: number[], conflictMessage: string) => void;
@@ -30,6 +35,9 @@ export function OrderCheckoutDialog({
   totalCents,
   reservationExpirationMinutes,
   acceptsCash,
+  acceptsCard,
+  cardFeeBasisPoints,
+  cardMaxInstallments,
   onClose,
   onSuccess,
   onUnavailableConflict,
@@ -41,11 +49,20 @@ export function OrderCheckoutDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const previewCardFeeCents = acceptsCard
+    ? calculateCardFeeCents(totalCents, cardFeeBasisPoints)
+    : 0;
+  const activeCardFeeCents = paymentMethod === "CARD" ? previewCardFeeCents : 0;
+  const finalTotalCents = totalCents + activeCardFeeCents;
+
   useEffect(() => {
-    if (!acceptsCash && paymentMethod === "CASH") {
+    if (
+      (!acceptsCash && paymentMethod === "CASH") ||
+      (!acceptsCard && paymentMethod === "CARD")
+    ) {
       setPaymentMethod("PIX");
     }
-  }, [acceptsCash, paymentMethod]);
+  }, [acceptsCard, acceptsCash, paymentMethod]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -78,6 +95,12 @@ export function OrderCheckoutDialog({
     setIsSubmitting(true);
     setErrorMessage(null);
 
+    const effectiveMethod: PaymentMethod =
+      (paymentMethod === "CASH" && !acceptsCash) ||
+      (paymentMethod === "CARD" && !acceptsCard)
+        ? "PIX"
+        : paymentMethod;
+
     try {
       const response = await fetch(
         `/api/campanhas/${encodeURIComponent(campaignSlug)}/pedidos`,
@@ -89,7 +112,7 @@ export function OrderCheckoutDialog({
             participantName,
             participantWhatsapp,
             participantEmail: participantEmail.trim() || null,
-            paymentMethod: acceptsCash ? paymentMethod : "PIX",
+            paymentMethod: effectiveMethod,
           }),
         },
       );
@@ -181,9 +204,18 @@ export function OrderCheckoutDialog({
               Números selecionados ({selectedItems.length})
             </span>
             <span className="tabular-nums text-lg font-bold text-[#166534]">
-              {formatCurrencyBrl(totalCents)}
+              {formatCurrencyBrl(finalTotalCents)}
             </span>
           </div>
+          {activeCardFeeCents > 0 ? (
+            <p className="mt-1 text-right text-xs text-[#4B5D56]">
+              Subtotal {formatCurrencyBrl(totalCents)} + taxa do cartão (
+              {formatBasisPointsPercent(cardFeeBasisPoints)}):{" "}
+              <strong className="text-[#122620]">
+                {formatCurrencyBrl(activeCardFeeCents)}
+              </strong>
+            </p>
+          ) : null}
           <div className="mt-2.5 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
             {selectedItems.map((item) => (
               <span
@@ -297,10 +329,40 @@ export function OrderCheckoutDialog({
                     Pix
                   </span>
                   <span className="block text-xs text-[#4B5D56]">
-                    QR Code e Copia e Cola com valor exato
+                    QR Code e Copia e Cola com valor exato ({formatCurrencyBrl(totalCents)})
                   </span>
                 </div>
               </label>
+
+              {acceptsCard ? (
+                <label
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
+                    paymentMethod === "CARD"
+                      ? "border-[#166534] bg-[#E8F5EC]"
+                      : "border-[#E2E8E2] bg-white hover:bg-[#F8F9F6]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="CARD"
+                    checked={paymentMethod === "CARD"}
+                    onChange={() => setPaymentMethod("CARD")}
+                    disabled={isSubmitting}
+                    className="mt-1 accent-[#166534]"
+                  />
+                  <div>
+                    <span className="block text-sm font-semibold text-[#122620]">
+                      Cartão (crédito/débito)
+                    </span>
+                    <span className="block text-xs text-[#4B5D56]">
+                      {previewCardFeeCents > 0
+                        ? `Total ${formatCurrencyBrl(totalCents + previewCardFeeCents)} (inclui taxa de ${formatBasisPointsPercent(cardFeeBasisPoints)}) · até ${cardMaxInstallments}x no Mercado Pago`
+                        : `Mesmo valor do Pix (${formatCurrencyBrl(totalCents)}) · até ${cardMaxInstallments}x no Mercado Pago`}
+                    </span>
+                  </div>
+                </label>
+              ) : null}
 
               {acceptsCash ? (
                 <label

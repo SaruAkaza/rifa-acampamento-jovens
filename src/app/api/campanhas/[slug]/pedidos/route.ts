@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { PaymentMethod } from "@/core";
 import { getSeededCore } from "@/lib/core";
+import { resolveReceiptBaseUrlFromRequest } from "@/lib/receipt-url";
 
 const ERROR_STATUS_MAP: Record<string, number> = {
   CAMPAIGN_NOT_FOUND: 404,
@@ -14,6 +15,9 @@ const ERROR_STATUS_MAP: Record<string, number> = {
   INVALID_PAYMENT_METHOD: 400,
   PAYMENT_METHOD_NOT_AVAILABLE: 409,
   PIX_NOT_CONFIGURED: 409,
+  PIX_GATEWAY_ERROR: 502,
+  CARD_NOT_CONFIGURED: 409,
+  CARD_GATEWAY_ERROR: 502,
 };
 
 export async function POST(
@@ -46,12 +50,16 @@ export async function POST(
       ? body.numbers.filter((item): item is number => typeof item === "number")
       : [];
 
-    if (body.paymentMethod !== "PIX" && body.paymentMethod !== "CASH") {
+    if (
+      body.paymentMethod !== "PIX" &&
+      body.paymentMethod !== "CARD" &&
+      body.paymentMethod !== "CASH"
+    ) {
       return NextResponse.json(
         {
           error: {
             code: "INVALID_PAYMENT_METHOD",
-            message: "Forma de pagamento inválida. Escolha Pix ou Dinheiro.",
+            message: "Forma de pagamento inválida. Escolha Pix, Cartão ou Dinheiro.",
           },
         },
         { status: 400 },
@@ -70,6 +78,7 @@ export async function POST(
       participantEmail:
         typeof body.participantEmail === "string" ? body.participantEmail : null,
       paymentMethod,
+      returnBaseUrl: resolveReceiptBaseUrlFromRequest(request),
     });
 
     if (!result.ok) {

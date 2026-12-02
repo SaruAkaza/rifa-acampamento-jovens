@@ -22,7 +22,7 @@ function parseOrderStatusParam(value: string | null): OrderStatus | undefined {
 }
 
 function parsePaymentMethodParam(value: string | null): PaymentMethod | undefined {
-  if (value === "PIX" || value === "CASH") {
+  if (value === "PIX" || value === "CARD" || value === "CASH") {
     return value;
   }
   return undefined;

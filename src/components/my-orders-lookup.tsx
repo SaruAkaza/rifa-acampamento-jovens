@@ -6,7 +6,11 @@ import {
   formatCurrencyBrl,
   type PublicOrderDetail,
 } from "@/core/client";
-import { ORDER_STATUS_BADGE, formatDateTimePtBr } from "@/lib/order-presentation";
+import {
+  ORDER_STATUS_BADGE,
+  PAYMENT_METHOD_LABEL,
+  formatDateTimePtBr,
+} from "@/lib/order-presentation";
 
 interface MyOrdersLookupProps {
   initialCampaignSlug?: string | null;
@@ -17,9 +21,13 @@ function getActionLabel(order: PublicOrderDetail): string {
     return "Ver Comprovante";
   }
   if (order.status === "RESERVED") {
-    return order.paymentMethod === "PIX"
-      ? "Abrir QR Code / Copia e Cola"
-      : "Ver instruções da Reserva";
+    if (order.paymentMethod === "PIX") {
+      return "Abrir QR Code / Copia e Cola";
+    }
+    if (order.paymentMethod === "CARD") {
+      return "Pagar com Cartão";
+    }
+    return "Ver instruções da Reserva";
   }
   return "Ver detalhes";
 }
@@ -217,7 +225,7 @@ export function MyOrdersLookup({ initialCampaignSlug = null }: MyOrdersLookupPro
 
                     <div className="text-left sm:text-right">
                       <p className="text-xs font-medium text-[#4B5D56]">
-                        {order.paymentMethod === "PIX" ? "Pix" : "Dinheiro"}
+                        {PAYMENT_METHOD_LABEL[order.paymentMethod]}
                       </p>
                       <p className="tabular-nums text-xl font-bold text-[#166534]">
                         {formatCurrencyBrl(order.totalCents)}

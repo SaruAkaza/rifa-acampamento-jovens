@@ -63,7 +63,7 @@ export function normalizeOptionalEmail(
 }
 
 export function parsePaymentMethod(raw: unknown): PaymentMethod | null {
-  if (raw === "PIX" || raw === "CASH") {
+  if (raw === "PIX" || raw === "CARD" || raw === "CASH") {
     return raw;
   }
   return null;
@@ -121,7 +121,7 @@ export function validateOrderParticipantInput(input: {
       ok: false,
       error: {
         code: "INVALID_PAYMENT_METHOD",
-        message: "Forma de pagamento inválida. Escolha Pix ou Dinheiro.",
+        message: "Forma de pagamento inválida. Escolha Pix, Cartão ou Dinheiro.",
       },
     };
   }
@@ -252,6 +252,10 @@ export interface ValidatedCampaignData {
   reservationExpirationMinutes: number;
   pixMode: PixMode;
   acceptsCash: boolean;
+  acceptsCard: boolean;
+  cardFeeBasisPoints: number;
+  cardMaxInstallments: number;
+  goalCents: number | null;
   pixKey: string | null;
   pixReceiverName: string | null;
   pixReceiverCity: string | null;
@@ -377,6 +381,60 @@ export function validateCampaignInput(
     };
   }
 
+  const acceptsCard = input.acceptsCard === undefined ? false : input.acceptsCard;
+  if (typeof acceptsCard !== "boolean") {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "Informe se a Campanha aceita pagamento com Cartão.",
+      },
+    };
+  }
+
+  const cardFeeBasisPoints =
+    input.cardFeeBasisPoints === undefined ? 0 : input.cardFeeBasisPoints;
+  if (
+    !Number.isInteger(cardFeeBasisPoints) ||
+    cardFeeBasisPoints < 0 ||
+    cardFeeBasisPoints > 3000
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "A taxa opcional do Cartão deve ser entre 0% e 30%.",
+      },
+    };
+  }
+
+  const cardMaxInstallments =
+    input.cardMaxInstallments === undefined ? 12 : input.cardMaxInstallments;
+  if (
+    !Number.isInteger(cardMaxInstallments) ||
+    cardMaxInstallments < 1 ||
+    cardMaxInstallments > 12
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "O limite de parcelas no Cartão deve ser um inteiro entre 1x e 12x.",
+      },
+    };
+  }
+
+  const goalCents = input.goalCents === undefined ? null : input.goalCents;
+  if (goalCents !== null && (!Number.isInteger(goalCents) || goalCents < 1)) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_CAMPAIGN_DATA",
+        message: "A meta financeira da Campanha deve ser maior que zero ou ficar em branco.",
+      },
+    };
+  }
+
   const imagesInput = Array.isArray(input.images) ? input.images : [];
   const validatedImages: CampaignImageInput[] = [];
   for (const item of imagesInput) {
@@ -402,15 +460,16 @@ export function validateCampaignInput(
   const automaticPixWebhookSecret = normalizeOptionalText(input.automaticPixWebhookSecret);
   const clearAutomaticPixWebhookSecret = Boolean(input.clearAutomaticPixWebhookSecret);
 
+  const usesMercadoPago = input.pixMode === "AUTOMATIC" || acceptsCard;
   let automaticPixProvider: AutomaticPixProvider | null = null;
-  if (input.pixMode === "AUTOMATIC") {
+  if (usesMercadoPago) {
     const rawProvider = input.automaticPixProvider ?? "MERCADO_PAGO";
     if (rawProvider !== "MERCADO_PAGO") {
       return {
         ok: false,
         error: {
           code: "INVALID_PIX_CONFIG",
-          message: "Provedor de Pix Automático inválido.",
+          message: "Provedor de pagamento do Mercado Pago inválido.",
         },
       };
     }
@@ -430,7 +489,7 @@ export function validateCampaignInput(
     }
 
     if (
-      input.pixMode === "AUTOMATIC" &&
+      usesMercadoPago &&
       !automaticPixAccessToken &&
       !options?.existingHasAccessToken
     ) {
@@ -439,7 +498,9 @@ export function validateCampaignInput(
         error: {
           code: "INVALID_PIX_CONFIG",
           message:
-            "Para ativar a Campanha em Pix Automático, informe o token de acesso do provedor.",
+            input.pixMode === "AUTOMATIC"
+              ? "Para ativar a Campanha em Pix Automático, informe o token de acesso do provedor."
+              : "Para ativar pagamento com Cartão na Campanha, informe o Access Token do Mercado Pago.",
         },
       };
     }
@@ -461,14 +522,17 @@ export function validateCampaignInput(
       reservationExpirationMinutes: input.reservationExpirationMinutes,
       pixMode: input.pixMode,
       acceptsCash: input.acceptsCash,
+      acceptsCard,
+      cardFeeBasisPoints,
+      cardMaxInstallments,
+      goalCents,
       pixKey,
       pixReceiverName,
       pixReceiverCity,
       automaticPixProvider,
-      automaticPixAccessToken:
-        input.pixMode === "AUTOMATIC" ? automaticPixAccessToken : null,
+      automaticPixAccessToken: usesMercadoPago ? automaticPixAccessToken : null,
       automaticPixWebhookSecret:
-        input.pixMode === "AUTOMATIC" && !clearAutomaticPixWebhookSecret
+        usesMercadoPago && !clearAutomaticPixWebhookSecret
           ? automaticPixWebhookSecret
           : null,
       clearAutomaticPixWebhookSecret,

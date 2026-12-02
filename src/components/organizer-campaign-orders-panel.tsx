@@ -12,6 +12,7 @@ import {
   type WhatsappDeliveryStatus,
 } from "@/core/client";
 import { OrganizerCampaignDrawCard } from "./organizer-campaign-draw-card";
+import { PAYMENT_METHOD_LABEL } from "@/lib/order-presentation";
 
 const ORDER_STATUS_META: Record<OrderStatus, { label: string; className: string }> = {
   RESERVED: {
@@ -30,11 +31,6 @@ const ORDER_STATUS_META: Record<OrderStatus, { label: string; className: string 
     label: "Cancelado",
     className: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]",
   },
-};
-
-const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-  PIX: "Pix",
-  CASH: "Dinheiro",
 };
 
 const WHATSAPP_STATUS_META: Record<
@@ -383,6 +379,7 @@ export function OrganizerCampaignOrdersPanel({
             >
               <option value="">Todos</option>
               <option value="PIX">Pix</option>
+              <option value="CARD">Cartão</option>
               <option value="CASH">Dinheiro</option>
             </select>
           </div>

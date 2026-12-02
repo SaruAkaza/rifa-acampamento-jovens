@@ -88,6 +88,11 @@ export default async function OrganizerDashboardPage() {
                     <span className="inline-flex items-center rounded-full border border-[#E2E8E2] bg-[#F8F9F6] px-2.5 py-0.5 text-xs font-medium text-[#122620]">
                       {pixLabel}
                     </span>
+                    {campaign.acceptsCard ? (
+                      <span className="inline-flex items-center rounded-full border border-[#0284C7]/30 bg-[#F0F9FF] px-2.5 py-0.5 text-xs font-medium text-[#0369A1]">
+                        Aceita Cartão (até {campaign.cardMaxInstallments}x)
+                      </span>
+                    ) : null}
                     {campaign.acceptsCash ? (
                       <span className="inline-flex items-center rounded-full border border-[#E2E8E2] bg-[#F8F9F6] px-2.5 py-0.5 text-xs font-medium text-[#4B5D56]">
                         Aceita Dinheiro

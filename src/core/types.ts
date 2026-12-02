@@ -4,7 +4,7 @@ export type CampaignStatus = "DRAFT" | "ACTIVE" | "CLOSED";
 export type NumberStatus = "AVAILABLE" | "RESERVED" | "PAID";
 export type PixMode = "STATIC" | "AUTOMATIC";
 export type AutomaticPixProvider = "MERCADO_PAGO";
-export type PaymentMethod = "PIX" | "CASH";
+export type PaymentMethod = "PIX" | "CARD" | "CASH";
 export type OrderStatus = "RESERVED" | "PAID" | "EXPIRED" | "CANCELLED";
 export type WhatsappDeliveryStatus = "PENDING" | "SENT";
 export type WinnerDrawMethod = "MANUAL" | "RANDOM";
@@ -112,6 +112,10 @@ export interface PublicCampaignDetail {
   reservationExpirationMinutes: number;
   pixMode: PixMode;
   acceptsCash: boolean;
+  acceptsCard: boolean;
+  cardFeeBasisPoints: number;
+  cardMaxInstallments: number;
+  goalCents: number | null;
   images: PublicCampaignImage[];
   counters: CampaignCounters;
   numbers: PublicCampaignNumber[];
@@ -155,6 +159,7 @@ export interface CreateOrderInput {
   participantWhatsapp: string;
   participantEmail?: string | null;
   paymentMethod: PaymentMethod;
+  returnBaseUrl?: string | null;
 }
 
 export interface PublicOrderDetail {
@@ -168,13 +173,17 @@ export interface PublicOrderDetail {
   status: OrderStatus;
   unitPriceCents: number;
   quantity: number;
+  subtotalCents: number;
+  cardFeeCents: number;
   totalCents: number;
+  cardMaxInstallments: number;
   numbers: SelectedNumberItem[];
   createdAt: string;
   expiresAt: string;
   paidAt: string | null;
   pixCopyPaste: string | null;
   pixQrCodeDataUrl: string | null;
+  checkoutUrl: string | null;
   receipt: OrderReceipt | null;
 }
 
@@ -239,6 +248,10 @@ export interface OrganizerCampaignSummary {
   reservationExpirationMinutes: number;
   pixMode: PixMode;
   acceptsCash: boolean;
+  acceptsCard: boolean;
+  cardFeeBasisPoints: number;
+  cardMaxInstallments: number;
+  goalCents: number | null;
   coverImage: PublicCampaignImage | null;
   counters: CampaignCounters;
   winner: OrganizerCampaignWinner | null;
@@ -261,6 +274,10 @@ export interface OrganizerCampaignDetail {
   reservationExpirationMinutes: number;
   pixMode: PixMode;
   acceptsCash: boolean;
+  acceptsCard: boolean;
+  cardFeeBasisPoints: number;
+  cardMaxInstallments: number;
+  goalCents: number | null;
   pixKey: string | null;
   pixReceiverName: string | null;
   pixReceiverCity: string | null;
@@ -288,6 +305,10 @@ export interface CampaignMutationInput {
   reservationExpirationMinutes: number;
   pixMode: PixMode;
   acceptsCash: boolean;
+  acceptsCard?: boolean;
+  cardFeeBasisPoints?: number;
+  cardMaxInstallments?: number;
+  goalCents?: number | null;
   pixKey?: string | null;
   pixReceiverName?: string | null;
   pixReceiverCity?: string | null;
@@ -327,6 +348,8 @@ export type CoreErrorCode =
   | "ORDER_NOT_PAYABLE"
   | "SIMULATOR_DISABLED"
   | "PIX_GATEWAY_ERROR"
+  | "CARD_NOT_CONFIGURED"
+  | "CARD_GATEWAY_ERROR"
   | "INVALID_WEBHOOK"
   | "PAYMENT_AMOUNT_MISMATCH"
   | "PAYMENT_CONFLICT"
@@ -388,6 +411,25 @@ export interface PixCharge {
   copyPaste: string;
 }
 
+export interface CreateCardCheckoutInput {
+  credentials: AutomaticPixCredentials;
+  campaignSlug: string;
+  campaignTitle: string;
+  publicCode: string;
+  description: string;
+  amountCents: number;
+  maxInstallments: number;
+  payerName: string;
+  payerEmail: string | null;
+  expiresAt: Date;
+  returnBaseUrl?: string | null;
+}
+
+export interface CardCheckoutPreference {
+  preferenceId: string;
+  checkoutUrl: string;
+}
+
 /** Notificação HTTP recebida do gateway, repassada sem interpretação pela camada web. */
 export interface PixWebhookRequest {
   headers: Record<string, string | undefined>;
@@ -410,6 +452,7 @@ export type PixNotificationResolution =
 
 export interface PixGateway {
   createCharge(input: CreatePixChargeInput): Promise<PixCharge>;
+  createCardCheckout?(input: CreateCardCheckoutInput): Promise<CardCheckoutPreference>;
   /** Valida a autenticidade da notificação e consulta o status real do pagamento no gateway. */
   resolveNotification(input: {
     credentials: AutomaticPixCredentials;
@@ -462,6 +505,7 @@ export interface OrganizerOrderItem {
   participantWhatsapp: string;
   participantEmail: string | null;
   paymentMethod: PaymentMethod;
+  cardFeeCents: number;
   totalCents: number;
   quantity: number;
   status: OrderStatus;

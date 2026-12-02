@@ -18,6 +18,14 @@ function asNumber(value: unknown): number {
   return typeof value === "number" ? value : Number(value);
 }
 
+function asOptionalPositiveInt(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? Math.trunc(num) : Number.NaN;
+}
+
 export function parseCampaignMutationBody(raw: unknown): CampaignMutationInput | null {
   if (!raw || typeof raw !== "object") {
     return null;
@@ -47,6 +55,12 @@ export function parseCampaignMutationBody(raw: unknown): CampaignMutationInput |
     reservationExpirationMinutes: asNumber(body.reservationExpirationMinutes),
     pixMode: asString(body.pixMode) as PixMode,
     acceptsCash: Boolean(body.acceptsCash),
+    acceptsCard: Boolean(body.acceptsCard),
+    cardFeeBasisPoints:
+      body.cardFeeBasisPoints === undefined ? 0 : asNumber(body.cardFeeBasisPoints),
+    cardMaxInstallments:
+      body.cardMaxInstallments === undefined ? 12 : asNumber(body.cardMaxInstallments),
+    goalCents: asOptionalPositiveInt(body.goalCents),
     pixKey: asOptionalString(body.pixKey),
     pixReceiverName: asOptionalString(body.pixReceiverName),
     pixReceiverCity: asOptionalString(body.pixReceiverCity),

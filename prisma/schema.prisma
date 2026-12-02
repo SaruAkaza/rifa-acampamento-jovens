@@ -33,6 +33,10 @@ model Campaign {
   reservationExpirationMinutes Int                @default(30)
   pixMode                      String             @default("STATIC")
   acceptsCash                  Boolean            @default(true)
+  acceptsCard                  Boolean            @default(false)
+  cardFeeBasisPoints           Int                @default(0)
+  cardMaxInstallments          Int                @default(12)
+  goalCents                    Int?
   pixKey                       String?
   pixReceiverName              String?
   pixReceiverCity              String?
@@ -76,10 +80,12 @@ model Order {
   participantEmail       String?
   paymentMethod          String
   totalCents             Int
+  cardFeeCents           Int                @default(0)
   status                 String             @default("RESERVED")
   requestedNumbersJson   String             @default("[]")
   pixCopyPaste           String?
   pixQrCodeDataUrl       String?
+  checkoutUrl            String?
   gatewayPaymentId       String?
   expiresAt              DateTime
   paidAt                 DateTime?

@@ -136,6 +136,9 @@ export default async function CampaignDetailPage(props: {
         maxNumbersPerOrder={campaign.maxNumbersPerOrder}
         reservationExpirationMinutes={campaign.reservationExpirationMinutes}
         initialAcceptsCash={campaign.acceptsCash}
+        initialAcceptsCard={campaign.acceptsCard}
+        initialCardFeeBasisPoints={campaign.cardFeeBasisPoints}
+        initialCardMaxInstallments={campaign.cardMaxInstallments}
         initialCounters={campaign.counters}
         initialNumbers={campaign.numbers}
         initialWinner={campaign.winner}

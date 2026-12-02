@@ -52,6 +52,12 @@ function buildPixGateway(environment: CoreEnvironment) {
         ? `${appUrl.replace(/\/$/, "")}/api/webhooks/pix/${encodeURIComponent(slug)}`
         : null;
     },
+    orderReturnUrlFor: (publicCode) => {
+      const appUrl = process.env.APP_URL?.trim();
+      return appUrl
+        ? `${appUrl.replace(/\/$/, "")}/pedidos/${encodeURIComponent(publicCode)}`
+        : null;
+    },
     fallbackPayerEmail:
       process.env.MERCADO_PAGO_FALLBACK_PAYER_EMAIL?.trim() ||
       "participante@acao-entre-amigos.local",

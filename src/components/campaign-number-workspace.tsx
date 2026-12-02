@@ -26,6 +26,9 @@ interface CampaignNumberWorkspaceProps {
   maxNumbersPerOrder: number;
   reservationExpirationMinutes: number;
   initialAcceptsCash: boolean;
+  initialAcceptsCard: boolean;
+  initialCardFeeBasisPoints: number;
+  initialCardMaxInstallments: number;
   initialCounters: CampaignCounters;
   initialNumbers: PublicCampaignNumber[];
   initialWinner: PublicCampaignWinner | null;
@@ -49,6 +52,9 @@ export function CampaignNumberWorkspace({
   maxNumbersPerOrder,
   reservationExpirationMinutes,
   initialAcceptsCash,
+  initialAcceptsCard,
+  initialCardFeeBasisPoints,
+  initialCardMaxInstallments,
   initialCounters,
   initialNumbers,
   initialWinner,
@@ -56,6 +62,13 @@ export function CampaignNumberWorkspace({
   const router = useRouter();
   const [campaignStatus, setCampaignStatus] = useState<CampaignStatus>(initialStatus);
   const [acceptsCash, setAcceptsCash] = useState<boolean>(initialAcceptsCash);
+  const [acceptsCard, setAcceptsCard] = useState<boolean>(initialAcceptsCard);
+  const [cardFeeBasisPoints, setCardFeeBasisPoints] = useState<number>(
+    initialCardFeeBasisPoints,
+  );
+  const [cardMaxInstallments, setCardMaxInstallments] = useState<number>(
+    initialCardMaxInstallments,
+  );
   const [counters, setCounters] = useState<CampaignCounters>(initialCounters);
   const [numbers, setNumbers] = useState<PublicCampaignNumber[]>(initialNumbers);
   const [winner, setWinner] = useState<PublicCampaignWinner | null>(initialWinner);
@@ -94,6 +107,9 @@ export function CampaignNumberWorkspace({
       const data = (await response.json()) as {
         status: CampaignStatus;
         acceptsCash?: boolean;
+        acceptsCard?: boolean;
+        cardFeeBasisPoints?: number;
+        cardMaxInstallments?: number;
         counters: CampaignCounters;
         numbers: PublicCampaignNumber[];
         winner?: PublicCampaignWinner | null;
@@ -101,6 +117,15 @@ export function CampaignNumberWorkspace({
       setCampaignStatus(data.status);
       if (typeof data.acceptsCash === "boolean") {
         setAcceptsCash(data.acceptsCash);
+      }
+      if (typeof data.acceptsCard === "boolean") {
+        setAcceptsCard(data.acceptsCard);
+      }
+      if (typeof data.cardFeeBasisPoints === "number") {
+        setCardFeeBasisPoints(data.cardFeeBasisPoints);
+      }
+      if (typeof data.cardMaxInstallments === "number") {
+        setCardMaxInstallments(data.cardMaxInstallments);
       }
       setCounters(data.counters);
       setNumbers(data.numbers);
@@ -819,6 +844,9 @@ export function CampaignNumberWorkspace({
         totalCents={totalCents}
         reservationExpirationMinutes={reservationExpirationMinutes}
         acceptsCash={acceptsCash}
+        acceptsCard={acceptsCard}
+        cardFeeBasisPoints={cardFeeBasisPoints}
+        cardMaxInstallments={cardMaxInstallments}
         onClose={() => setIsCheckoutOpen(false)}
         onSuccess={handleCheckoutSuccess}
         onUnavailableConflict={handleCheckoutConflict}

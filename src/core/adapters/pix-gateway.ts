@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { buildStaticPixBrCode } from "../pix-brcode";
 import type {
+  CardCheckoutPreference,
+  CreateCardCheckoutInput,
   CreatePixChargeInput,
   PixCharge,
   PixGateway,
@@ -86,6 +88,28 @@ export function createSimulatedPixGateway(): SimulatedPixGateway {
       return { gatewayPaymentId: paymentId, copyPaste };
     },
 
+    async createCardCheckout(
+      input: CreateCardCheckoutInput,
+    ): Promise<CardCheckoutPreference> {
+      const paymentId = `SIM-CARD-${input.publicCode}`;
+      const existing = charges.find((charge) => charge.paymentId === paymentId);
+      if (!existing) {
+        charges.push({
+          paymentId,
+          externalReference: input.publicCode,
+          amountCents: input.amountCents,
+          copyPaste: "",
+          status: "PENDING",
+        });
+      }
+      const base = input.returnBaseUrl ? input.returnBaseUrl.replace(/\/$/, "") : "";
+      const checkoutUrl = `${base}/pedidos/${encodeURIComponent(input.publicCode)}?simulador_checkout=1`;
+      return {
+        preferenceId: `SIM-PREF-${input.publicCode}`,
+        checkoutUrl,
+      };
+    },
+
     approve(paymentId: string) {
       const charge = charges.find((item) => item.paymentId === paymentId);
       if (charge) {
@@ -142,6 +166,8 @@ const MERCADO_PAGO_API = "https://api.mercadopago.com";
 export interface MercadoPagoGatewayOptions {
   /** Monta a URL pública HTTPS que receberá as notificações (ou `null` para usar a configurada no painel). */
   notificationUrlFor?: (campaignSlug: string) => string | null;
+  /** Monta a URL pública da página do Pedido para retorno após o Checkout Pro. */
+  orderReturnUrlFor?: (publicCode: string) => string | null;
   /** E-mail usado como pagador quando o Participante não informou e-mail (exigido pela API). */
   fallbackPayerEmail?: string;
   fetchImpl?: typeof fetch;
@@ -257,6 +283,82 @@ export function createMercadoPagoPixGateway(options: MercadoPagoGatewayOptions =
       }
 
       return { gatewayPaymentId: String(payload.id), copyPaste };
+    },
+
+    async createCardCheckout(
+      input: CreateCardCheckoutInput,
+    ): Promise<CardCheckoutPreference> {
+      const notificationUrl = options.notificationUrlFor?.(input.campaignSlug) ?? null;
+      const customOrderUrl = options.orderReturnUrlFor?.(input.publicCode)?.trim() || null;
+      const fallbackBase = input.returnBaseUrl?.trim().replace(/\/$/, "") || null;
+      const orderUrl =
+        customOrderUrl ??
+        (fallbackBase ? `${fallbackBase}/pedidos/${encodeURIComponent(input.publicCode)}` : null);
+      const payerEmail = input.payerEmail ?? options.fallbackPayerEmail ?? null;
+
+      const backUrls = orderUrl
+        ? {
+            success: `${orderUrl}?retorno=sucesso`,
+            pending: `${orderUrl}?retorno=pendente`,
+            failure: `${orderUrl}?retorno=falha`,
+          }
+        : undefined;
+      const autoReturn =
+        orderUrl && orderUrl.startsWith("https://") ? "approved" : undefined;
+
+      const response = await fetchImpl(`${MERCADO_PAGO_API}/checkout/preferences`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${input.credentials.accessToken}`,
+          "Content-Type": "application/json",
+          "X-Idempotency-Key": `CARD-${input.publicCode}`,
+        },
+        body: JSON.stringify({
+          items: [
+            {
+              title: input.campaignTitle.slice(0, 250),
+              description: input.description.slice(0, 250),
+              quantity: 1,
+              currency_id: "BRL",
+              unit_price: input.amountCents / 100,
+            },
+          ],
+          external_reference: input.publicCode,
+          payer: {
+            name: input.payerName,
+            ...(payerEmail ? { email: payerEmail } : {}),
+          },
+          payment_methods: {
+            excluded_payment_types: [{ id: "ticket" }],
+            installments: input.maxInstallments,
+          },
+          expires: true,
+          expiration_date_to: input.expiresAt.toISOString().replace("Z", "+00:00"),
+          ...(notificationUrl ? { notification_url: notificationUrl } : {}),
+          ...(backUrls ? { back_urls: backUrls } : {}),
+          ...(autoReturn ? { auto_return: autoReturn } : {}),
+        }),
+      });
+
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(`Mercado Pago respondeu ${response.status}: ${detail.slice(0, 300)}`);
+      }
+
+      const payload = (await response.json()) as {
+        id?: number | string;
+        init_point?: string;
+        sandbox_init_point?: string;
+      };
+      const checkoutUrl = payload.init_point ?? payload.sandbox_init_point;
+      if (!payload.id || !checkoutUrl) {
+        throw new Error("Resposta do Mercado Pago sem link de Checkout Pro.");
+      }
+
+      return {
+        preferenceId: String(payload.id),
+        checkoutUrl,
+      };
     },
 
     async resolveNotification({ credentials, request }) {

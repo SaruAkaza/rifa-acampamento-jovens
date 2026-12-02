@@ -5,7 +5,7 @@ import {
   reconcileExpiredOrdersAtomically,
   reconcileExpiredOrdersInTx,
 } from "./expiration";
-import { formatNumberLabel } from "./format";
+import { calculateCardFeeCents, formatNumberLabel } from "./format";
 import { hashPassword, verifyPassword } from "./password";
 import { buildStaticPixBrCode } from "./pix-brcode";
 import { generatePixQrCodeDataUrl } from "./qrcode";
@@ -82,6 +82,7 @@ const PUBLIC_ORDER_INCLUDE = {
       pixMode: true,
       totalNumbers: true,
       unitPriceCents: true,
+      cardMaxInstallments: true,
     },
   },
   allocations: {
@@ -164,7 +165,10 @@ function toAutomaticPixProvider(rawProvider: string | null): AutomaticPixProvide
 }
 
 function toPaymentMethod(rawMethod: string): PaymentMethod {
-  return rawMethod === "CASH" ? "CASH" : "PIX";
+  if (rawMethod === "CASH" || rawMethod === "CARD") {
+    return rawMethod;
+  }
+  return "PIX";
 }
 
 function toOrderStatus(rawStatus: string): OrderStatus {
@@ -391,6 +395,7 @@ function formatOrganizerOrder(
     participantWhatsapp: string;
     participantEmail: string | null;
     paymentMethod: string;
+    cardFeeCents: number;
     totalCents: number;
     status: string;
     requestedNumbersJson: string;
@@ -439,6 +444,7 @@ function formatOrganizerOrder(
     participantWhatsapp: order.participantWhatsapp,
     participantEmail: order.participantEmail,
     paymentMethod: toPaymentMethod(order.paymentMethod),
+    cardFeeCents: order.cardFeeCents,
     totalCents: order.totalCents,
     quantity: numbers.length,
     status,
@@ -483,6 +489,10 @@ function formatOrganizerCampaignSummary(
     reservationExpirationMinutes: number;
     pixMode: string;
     acceptsCash: boolean;
+    acceptsCard: boolean;
+    cardFeeBasisPoints: number;
+    cardMaxInstallments: number;
+    goalCents: number | null;
     createdAt: Date;
     updatedAt: Date;
     images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
@@ -502,6 +512,10 @@ function formatOrganizerCampaignSummary(
     reservationExpirationMinutes: campaign.reservationExpirationMinutes,
     pixMode: toPixMode(campaign.pixMode),
     acceptsCash: campaign.acceptsCash,
+    acceptsCard: campaign.acceptsCard,
+    cardFeeBasisPoints: campaign.cardFeeBasisPoints,
+    cardMaxInstallments: campaign.cardMaxInstallments,
+    goalCents: campaign.goalCents,
     coverImage: firstImage
       ? {
           id: firstImage.id,
@@ -533,6 +547,10 @@ function formatOrganizerCampaignDetail(
     reservationExpirationMinutes: number;
     pixMode: string;
     acceptsCash: boolean;
+    acceptsCard: boolean;
+    cardFeeBasisPoints: number;
+    cardMaxInstallments: number;
+    goalCents: number | null;
     pixKey: string | null;
     pixReceiverName: string | null;
     pixReceiverCity: string | null;
@@ -560,6 +578,10 @@ function formatOrganizerCampaignDetail(
     reservationExpirationMinutes: campaign.reservationExpirationMinutes,
     pixMode: toPixMode(campaign.pixMode),
     acceptsCash: campaign.acceptsCash,
+    acceptsCard: campaign.acceptsCard,
+    cardFeeBasisPoints: campaign.cardFeeBasisPoints,
+    cardMaxInstallments: campaign.cardMaxInstallments,
+    goalCents: campaign.goalCents,
     pixKey: campaign.pixKey,
     pixReceiverName: campaign.pixReceiverName,
     pixReceiverCity: campaign.pixReceiverCity,
@@ -586,11 +608,11 @@ function buildCampaignPersistenceData(
     automaticPixWebhookSecret: string | null;
   },
 ) {
-  const isAutomatic = data.pixMode === "AUTOMATIC";
-  const automaticPixAccessToken = isAutomatic
+  const usesMercadoPago = data.pixMode === "AUTOMATIC" || data.acceptsCard;
+  const automaticPixAccessToken = usesMercadoPago
     ? data.automaticPixAccessToken ?? existingCredentials?.automaticPixAccessToken ?? null
     : null;
-  const automaticPixWebhookSecret = !isAutomatic
+  const automaticPixWebhookSecret = !usesMercadoPago
     ? null
     : data.clearAutomaticPixWebhookSecret
       ? null
@@ -610,10 +632,14 @@ function buildCampaignPersistenceData(
     reservationExpirationMinutes: data.reservationExpirationMinutes,
     pixMode: data.pixMode,
     acceptsCash: data.acceptsCash,
+    acceptsCard: data.acceptsCard,
+    cardFeeBasisPoints: data.cardFeeBasisPoints,
+    cardMaxInstallments: data.cardMaxInstallments,
+    goalCents: data.goalCents,
     pixKey: data.pixKey,
     pixReceiverName: data.pixReceiverName,
     pixReceiverCity: data.pixReceiverCity,
-    automaticPixProvider: isAutomatic ? data.automaticPixProvider : null,
+    automaticPixProvider: usesMercadoPago ? data.automaticPixProvider : null,
     automaticPixAccessToken,
     automaticPixWebhookSecret,
   };
@@ -763,11 +789,13 @@ function formatPublicOrder(order: {
   publicCode: string;
   participantName: string;
   paymentMethod: string;
+  cardFeeCents: number;
   totalCents: number;
   status: string;
   requestedNumbersJson: string;
   pixCopyPaste: string | null;
   pixQrCodeDataUrl: string | null;
+  checkoutUrl: string | null;
   expiresAt: Date;
   paidAt: Date | null;
   createdAt: Date;
@@ -778,6 +806,7 @@ function formatPublicOrder(order: {
     pixMode: string;
     totalNumbers: number;
     unitPriceCents: number;
+    cardMaxInstallments: number;
   };
   allocations: Array<{ number: number }>;
 }): PublicOrderDetail {
@@ -785,6 +814,8 @@ function formatPublicOrder(order: {
   const paymentMethod = toPaymentMethod(order.paymentMethod);
   const numbers = parseRequestedNumbers(order.requestedNumbersJson, order.allocations);
   const showPixInstructions = status === "RESERVED" && paymentMethod === "PIX";
+  const showCardCheckout = status === "RESERVED" && paymentMethod === "CARD";
+  const subtotalCents = numbers.length * order.campaign.unitPriceCents;
   const numberItems = buildSelectionItems(numbers, order.campaign.totalNumbers);
   const receipt =
     status === "PAID" && order.paidAt
@@ -809,13 +840,17 @@ function formatPublicOrder(order: {
     status,
     unitPriceCents: order.campaign.unitPriceCents,
     quantity: numbers.length,
+    subtotalCents,
+    cardFeeCents: order.cardFeeCents,
     totalCents: order.totalCents,
+    cardMaxInstallments: order.campaign.cardMaxInstallments,
     numbers: numberItems,
     createdAt: order.createdAt.toISOString(),
     expiresAt: order.expiresAt.toISOString(),
     paidAt: order.paidAt ? order.paidAt.toISOString() : null,
     pixCopyPaste: showPixInstructions ? order.pixCopyPaste : null,
     pixQrCodeDataUrl: showPixInstructions ? order.pixQrCodeDataUrl : null,
+    checkoutUrl: showCardCheckout ? order.checkoutUrl : null,
     receipt,
   };
 }
@@ -1224,6 +1259,9 @@ export function createCore(deps: CoreDependencies): Core {
         reservationExpirationMinutes: true,
         pixMode: true,
         acceptsCash: true,
+        acceptsCard: true,
+        cardFeeBasisPoints: true,
+        cardMaxInstallments: true,
         pixKey: true,
         pixReceiverName: true,
         pixReceiverCity: true,
@@ -1317,6 +1355,62 @@ export function createCore(deps: CoreDependencies): Core {
         code: "PIX_GATEWAY_ERROR",
         message:
           "Não foi possível gerar a cobrança Pix agora. Seus Números foram liberados; tente novamente em instantes.",
+      });
+    }
+  }
+
+  /**
+   * Cria a preferência de Checkout Pro para pagamento com Cartão. Em caso de falha
+   * no gateway, cancela a Reserva para não prender os Números sem link de pagamento.
+   */
+  async function attachCardCheckoutPreference(input: {
+    publicCode: string;
+    credentials: AutomaticPixCredentials;
+    campaignSlug: string;
+    campaignTitle: string;
+    totalCents: number;
+    maxInstallments: number;
+    participantName: string;
+    participantEmail: string | null;
+    expiresAt: Date;
+    returnBaseUrl?: string | null;
+  }): Promise<CoreResult<PublicOrderDetail>> {
+    try {
+      if (!pixGateway?.createCardCheckout) {
+        throw new Error("Adaptador de Checkout Pro não configurado.");
+      }
+      const preference = await pixGateway.createCardCheckout({
+        credentials: input.credentials,
+        campaignSlug: input.campaignSlug,
+        campaignTitle: input.campaignTitle,
+        publicCode: input.publicCode,
+        description: `${input.campaignTitle} — Pedido ${input.publicCode}`,
+        amountCents: input.totalCents,
+        maxInstallments: input.maxInstallments,
+        payerName: input.participantName,
+        payerEmail: input.participantEmail,
+        expiresAt: input.expiresAt,
+        returnBaseUrl: input.returnBaseUrl,
+      });
+
+      const updated = await prisma.order.update({
+        where: { publicCode: input.publicCode },
+        data: {
+          checkoutUrl: preference.checkoutUrl,
+        },
+        include: PUBLIC_ORDER_INCLUDE,
+      });
+      return { ok: true, data: formatPublicOrder(updated) };
+    } catch (error) {
+      logger.error(
+        `[cartao] Falha ao gerar Checkout Pro do Pedido ${input.publicCode}:`,
+        error,
+      );
+      await cancelReservationAfterGatewayFailure(input.publicCode);
+      return fail({
+        code: "CARD_GATEWAY_ERROR",
+        message:
+          "Não foi possível iniciar o pagamento com Cartão agora. Seus Números foram liberados; tente novamente em instantes.",
       });
     }
   }
@@ -1465,6 +1559,10 @@ export function createCore(deps: CoreDependencies): Core {
         reservationExpirationMinutes: campaign.reservationExpirationMinutes,
         pixMode: toPixMode(campaign.pixMode),
         acceptsCash: campaign.acceptsCash,
+        acceptsCard: campaign.acceptsCard,
+        cardFeeBasisPoints: campaign.cardFeeBasisPoints,
+        cardMaxInstallments: campaign.cardMaxInstallments,
+        goalCents: campaign.goalCents,
         images: campaign.images.map((img) => ({
           id: img.id,
           url: img.url,
@@ -1680,18 +1778,33 @@ export function createCore(deps: CoreDependencies): Core {
         });
       }
 
+      if (participant.paymentMethod === "CARD" && !campaign.acceptsCard) {
+        return fail({
+          code: "PAYMENT_METHOD_NOT_AVAILABLE",
+          message: "Esta Campanha não aceita pagamento com Cartão.",
+        });
+      }
+
       const pixMode = toPixMode(campaign.pixMode);
       const pixKey = campaign.pixKey?.trim() ?? "";
       const pixReceiverName = campaign.pixReceiverName?.trim() ?? "";
       const pixReceiverCity = campaign.pixReceiverCity?.trim() ?? "";
-      const automaticCredentials =
-        pixMode === "AUTOMATIC" ? automaticPixCredentialsOf(campaign) : null;
       const useAutomaticPix = participant.paymentMethod === "PIX" && pixMode === "AUTOMATIC";
+      const useCardCheckout = participant.paymentMethod === "CARD";
+      const automaticCredentials =
+        useAutomaticPix || useCardCheckout ? automaticPixCredentialsOf(campaign) : null;
 
       if (useAutomaticPix && (!automaticCredentials || !pixGateway)) {
         return fail({
           code: "PIX_NOT_CONFIGURED",
           message: "O pagamento via Pix Automático ainda não está configurado nesta Campanha.",
+        });
+      }
+
+      if (useCardCheckout && (!automaticCredentials || !pixGateway?.createCardCheckout)) {
+        return fail({
+          code: "CARD_NOT_CONFIGURED",
+          message: "O pagamento com Cartão ainda não está configurado nesta Campanha.",
         });
       }
 
@@ -1706,7 +1819,11 @@ export function createCore(deps: CoreDependencies): Core {
         });
       }
 
-      const totalCents = uniqueNumbers.length * campaign.unitPriceCents;
+      const subtotalCents = uniqueNumbers.length * campaign.unitPriceCents;
+      const cardFeeCents = useCardCheckout
+        ? calculateCardFeeCents(subtotalCents, campaign.cardFeeBasisPoints)
+        : 0;
+      const totalCents = subtotalCents + cardFeeCents;
       const requestedNumbersJson = JSON.stringify(uniqueNumbers);
 
       for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
@@ -1773,6 +1890,7 @@ export function createCore(deps: CoreDependencies): Core {
                 participantWhatsapp: participant.participantWhatsapp,
                 participantEmail: participant.participantEmail,
                 paymentMethod: participant.paymentMethod,
+                cardFeeCents,
                 totalCents,
                 status: "RESERVED",
                 requestedNumbersJson,
@@ -1798,20 +1916,39 @@ export function createCore(deps: CoreDependencies): Core {
             };
           });
 
-          if (!txResult.ok || !useAutomaticPix || !automaticCredentials || !pixGateway) {
+          if (!txResult.ok) {
             return txResult;
           }
 
-          return await attachAutomaticPixCharge({
-            publicCode,
-            credentials: automaticCredentials,
-            campaignSlug: campaign.slug,
-            campaignTitle: campaign.title,
-            totalCents,
-            participantName: participant.participantName,
-            participantEmail: participant.participantEmail,
-            expiresAt,
-          });
+          if (useAutomaticPix && automaticCredentials && pixGateway) {
+            return await attachAutomaticPixCharge({
+              publicCode,
+              credentials: automaticCredentials,
+              campaignSlug: campaign.slug,
+              campaignTitle: campaign.title,
+              totalCents,
+              participantName: participant.participantName,
+              participantEmail: participant.participantEmail,
+              expiresAt,
+            });
+          }
+
+          if (useCardCheckout && automaticCredentials && pixGateway?.createCardCheckout) {
+            return await attachCardCheckoutPreference({
+              publicCode,
+              credentials: automaticCredentials,
+              campaignSlug: campaign.slug,
+              campaignTitle: campaign.title,
+              totalCents,
+              maxInstallments: campaign.cardMaxInstallments,
+              participantName: participant.participantName,
+              participantEmail: participant.participantEmail,
+              expiresAt,
+              returnBaseUrl: input.returnBaseUrl,
+            });
+          }
+
+          return txResult;
         } catch (error) {
           if (isUniqueConstraintViolation(error)) {
             const occupiedNumbers = await findUnavailableNumbers(
@@ -1924,6 +2061,7 @@ export function createCore(deps: CoreDependencies): Core {
             select: {
               id: true,
               pixMode: true,
+              acceptsCard: true,
               automaticPixProvider: true,
               automaticPixAccessToken: true,
               automaticPixWebhookSecret: true,
@@ -1935,10 +2073,12 @@ export function createCore(deps: CoreDependencies): Core {
       }
 
       const credentials = automaticPixCredentialsOf(campaign);
-      if (toPixMode(campaign.pixMode) !== "AUTOMATIC" || !credentials || !pixGateway) {
+      const acceptsGatewayWebhook =
+        toPixMode(campaign.pixMode) === "AUTOMATIC" || campaign.acceptsCard;
+      if (!acceptsGatewayWebhook || !credentials || !pixGateway) {
         return fail({
           code: "PIX_NOT_CONFIGURED",
-          message: "Esta Campanha não está configurada com Pix Automático.",
+          message: "Esta Campanha não está configurada com Pix Automático ou Cartão.",
         });
       }
 
