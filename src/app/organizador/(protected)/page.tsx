@@ -93,6 +93,14 @@ export default async function OrganizerDashboardPage() {
                         Aceita Dinheiro
                       </span>
                     ) : null}
+                    {campaign.winner ? (
+                      <span className="inline-flex items-center rounded-full border border-[#F59E0B] bg-[#FFFBEB] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                        Ganhador: #{campaign.winner.label}
+                        {campaign.winner.participantName
+                          ? ` — ${campaign.winner.participantName}`
+                          : ""}
+                      </span>
+                    ) : null}
                   </div>
 
                   <div className="mb-5 flex items-start justify-between gap-4">

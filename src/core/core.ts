@@ -1,4 +1,6 @@
+import { createHash, randomInt } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { buildPaidNumbersCsv } from "./csv";
 import {
   reconcileExpiredOrdersAtomically,
   reconcileExpiredOrdersInTx,
@@ -15,14 +17,17 @@ import type {
   AutomaticPixCredentials,
   AutomaticPixProvider,
   CampaignCounters,
+  CampaignDrawAudit,
   CampaignMutationInput,
   CampaignStatus,
+  CampaignWinnerResult,
   Core,
   CoreDependencies,
   CoreError,
   CoreResult,
   CreateOrderInput,
   CreateOrganizerInput,
+  DrawRandomWinnerInput,
   ExpireReservationsResult,
   HandlePixWebhookInput,
   ListOrdersByWhatsappInput,
@@ -34,7 +39,9 @@ import type {
   OrganizerCampaignOrdersIndicators,
   OrganizerCampaignOrdersPanel,
   OrganizerCampaignSummary,
+  OrganizerCampaignWinner,
   OrganizerOrderItem,
+  PaidNumbersCsvExport,
   PaymentMethod,
   PixMode,
   PixWebhookResult,
@@ -42,13 +49,16 @@ import type {
   PublicCampaignDetail,
   PublicCampaignNumber,
   PublicCampaignSummary,
+  PublicCampaignWinner,
   PublicOrderDetail,
   QuickPickInput,
   QuickPickResult,
+  RegisterManualWinnerInput,
   SelectedNumberItem,
   SelectionSummary,
   WhatsappConfirmationResult,
   WhatsappDeliveryStatus,
+  WinnerDrawMethod,
 } from "./types";
 import {
   type ValidatedCampaignData,
@@ -89,6 +99,9 @@ const ORGANIZER_PUBLIC_SELECT = {
 const ORGANIZER_CAMPAIGN_INCLUDE = {
   images: {
     orderBy: { sortOrder: "asc" },
+  },
+  winnerDrawnByOrganizer: {
+    select: { id: true, name: true },
   },
   allocations: {
     where: {
@@ -162,6 +175,143 @@ function toOrderStatus(rawStatus: string): OrderStatus {
 
 function toWhatsappStatus(rawStatus: string): WhatsappDeliveryStatus {
   return rawStatus === "SENT" ? "SENT" : "PENDING";
+}
+
+function toWinnerDrawMethod(rawMethod: string | null): WinnerDrawMethod {
+  return rawMethod === "RANDOM" ? "RANDOM" : "MANUAL";
+}
+
+function buildManualWinnerWarning(
+  numberStatus: NumberStatus,
+  label: string,
+): string | null {
+  if (numberStatus === "PAID") {
+    return null;
+  }
+  if (numberStatus === "RESERVED") {
+    return `Atenção: o Número ${label} está apenas Reservado e ainda não foi Pago.`;
+  }
+  return `Atenção: o Número ${label} está Disponível e não está Pago.`;
+}
+
+interface CampaignWinnerRecord {
+  totalNumbers: number;
+  winnerNumber: number | null;
+  winnerParticipantName: string | null;
+  winnerOrderPublicCode: string | null;
+  winnerNumberWasPaid: boolean | null;
+  winnerDrawMethod: string | null;
+  winnerDrawnAt: Date | null;
+  winnerDrawnByOrganizerId: string | null;
+  winnerAuditNote: string | null;
+  winnerAuditJson: string | null;
+  winnerDrawnByOrganizer?: { id: string; name: string } | null;
+}
+
+function parseWinnerAudit(campaign: CampaignWinnerRecord): CampaignDrawAudit {
+  const method = toWinnerDrawMethod(campaign.winnerDrawMethod);
+  const drawnAt = campaign.winnerDrawnAt ? campaign.winnerDrawnAt.toISOString() : "";
+  const numberWasPaid = Boolean(campaign.winnerNumberWasPaid);
+  const fallbackStatus: NumberStatus = numberWasPaid ? "PAID" : "AVAILABLE";
+
+  if (campaign.winnerAuditJson) {
+    try {
+      const parsed = JSON.parse(campaign.winnerAuditJson) as Partial<CampaignDrawAudit>;
+      const status =
+        parsed.numberStatusAtRegistration === "PAID" ||
+        parsed.numberStatusAtRegistration === "RESERVED" ||
+        parsed.numberStatusAtRegistration === "AVAILABLE"
+          ? parsed.numberStatusAtRegistration
+          : fallbackStatus;
+      return {
+        method,
+        drawnAt: typeof parsed.drawnAt === "string" ? parsed.drawnAt : drawnAt,
+        organizerId:
+          typeof parsed.organizerId === "string"
+            ? parsed.organizerId
+            : campaign.winnerDrawnByOrganizerId,
+        organizerName:
+          typeof parsed.organizerName === "string"
+            ? parsed.organizerName
+            : campaign.winnerDrawnByOrganizer?.name ?? null,
+        numberWasPaid:
+          typeof parsed.numberWasPaid === "boolean" ? parsed.numberWasPaid : numberWasPaid,
+        numberStatusAtRegistration: status,
+        note: typeof parsed.note === "string" ? parsed.note : campaign.winnerAuditNote,
+        eligiblePaidCount:
+          typeof parsed.eligiblePaidCount === "number" ? parsed.eligiblePaidCount : null,
+        selectedIndex:
+          typeof parsed.selectedIndex === "number" ? parsed.selectedIndex : null,
+        poolHash: typeof parsed.poolHash === "string" ? parsed.poolHash : null,
+      };
+    } catch {
+      // Fallback to scalar fields if JSON is malformed.
+    }
+  }
+
+  return {
+    method,
+    drawnAt,
+    organizerId: campaign.winnerDrawnByOrganizerId,
+    organizerName: campaign.winnerDrawnByOrganizer?.name ?? null,
+    numberWasPaid,
+    numberStatusAtRegistration: fallbackStatus,
+    note: campaign.winnerAuditNote,
+    eligiblePaidCount: null,
+    selectedIndex: null,
+    poolHash: null,
+  };
+}
+
+function formatPublicCampaignWinner(campaign: {
+  totalNumbers: number;
+  winnerNumber: number | null;
+  winnerParticipantName: string | null;
+  winnerNumberWasPaid: boolean | null;
+  winnerDrawMethod: string | null;
+  winnerDrawnAt: Date | null;
+}): PublicCampaignWinner | null {
+  if (campaign.winnerNumber === null || campaign.winnerDrawnAt === null) {
+    return null;
+  }
+
+  return {
+    number: campaign.winnerNumber,
+    label: formatNumberLabel(campaign.winnerNumber, campaign.totalNumbers),
+    participantName: campaign.winnerParticipantName,
+    drawMethod: toWinnerDrawMethod(campaign.winnerDrawMethod),
+    drawnAt: campaign.winnerDrawnAt.toISOString(),
+    numberWasPaid: Boolean(campaign.winnerNumberWasPaid),
+  };
+}
+
+function formatOrganizerCampaignWinner(
+  campaign: CampaignWinnerRecord,
+): OrganizerCampaignWinner | null {
+  if (campaign.winnerNumber === null || campaign.winnerDrawnAt === null) {
+    return null;
+  }
+
+  const label = formatNumberLabel(campaign.winnerNumber, campaign.totalNumbers);
+  const audit = parseWinnerAudit(campaign);
+  const numberWasPaid = Boolean(campaign.winnerNumberWasPaid);
+
+  return {
+    number: campaign.winnerNumber,
+    label,
+    participantName: campaign.winnerParticipantName,
+    drawMethod: toWinnerDrawMethod(campaign.winnerDrawMethod),
+    drawnAt: campaign.winnerDrawnAt.toISOString(),
+    numberWasPaid,
+    orderPublicCode: campaign.winnerOrderPublicCode,
+    drawnByOrganizerName:
+      campaign.winnerDrawnByOrganizer?.name ?? audit.organizerName ?? null,
+    audit,
+    warning:
+      audit.method === "MANUAL"
+        ? buildManualWinnerWarning(audit.numberStatusAtRegistration, label)
+        : null,
+  };
 }
 
 function normalizeSearchText(raw: string): string {
@@ -319,23 +469,25 @@ function formatOrganizerAccount(organizer: {
   };
 }
 
-function formatOrganizerCampaignSummary(campaign: {
-  id: string;
-  slug: string;
-  title: string;
-  subtitle: string;
-  status: string;
-  totalNumbers: number;
-  unitPriceCents: number;
-  maxNumbersPerOrder: number;
-  reservationExpirationMinutes: number;
-  pixMode: string;
-  acceptsCash: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
-  allocations: Array<{ order: { status: string } }>;
-}): OrganizerCampaignSummary {
+function formatOrganizerCampaignSummary(
+  campaign: CampaignWinnerRecord & {
+    id: string;
+    slug: string;
+    title: string;
+    subtitle: string;
+    status: string;
+    totalNumbers: number;
+    unitPriceCents: number;
+    maxNumbersPerOrder: number;
+    reservationExpirationMinutes: number;
+    pixMode: string;
+    acceptsCash: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+    images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
+    allocations: Array<{ order: { status: string } }>;
+  },
+): OrganizerCampaignSummary {
   const firstImage = campaign.images[0] ?? null;
   return {
     id: campaign.id,
@@ -358,37 +510,40 @@ function formatOrganizerCampaignSummary(campaign: {
         }
       : null,
     counters: buildCounters(campaign.totalNumbers, campaign.allocations),
+    winner: formatOrganizerCampaignWinner(campaign),
     createdAt: campaign.createdAt.toISOString(),
     updatedAt: campaign.updatedAt.toISOString(),
   };
 }
 
-function formatOrganizerCampaignDetail(campaign: {
-  id: string;
-  slug: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  prizeDescription: string;
-  drawRule: string;
-  status: string;
-  totalNumbers: number;
-  unitPriceCents: number;
-  maxNumbersPerOrder: number;
-  reservationExpirationMinutes: number;
-  pixMode: string;
-  acceptsCash: boolean;
-  pixKey: string | null;
-  pixReceiverName: string | null;
-  pixReceiverCity: string | null;
-  automaticPixProvider: string | null;
-  automaticPixAccessToken: string | null;
-  automaticPixWebhookSecret: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
-  allocations: Array<{ order: { status: string } }>;
-}): OrganizerCampaignDetail {
+function formatOrganizerCampaignDetail(
+  campaign: CampaignWinnerRecord & {
+    id: string;
+    slug: string;
+    title: string;
+    subtitle: string;
+    description: string;
+    prizeDescription: string;
+    drawRule: string;
+    status: string;
+    totalNumbers: number;
+    unitPriceCents: number;
+    maxNumbersPerOrder: number;
+    reservationExpirationMinutes: number;
+    pixMode: string;
+    acceptsCash: boolean;
+    pixKey: string | null;
+    pixReceiverName: string | null;
+    pixReceiverCity: string | null;
+    automaticPixProvider: string | null;
+    automaticPixAccessToken: string | null;
+    automaticPixWebhookSecret: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+    images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
+    allocations: Array<{ order: { status: string } }>;
+  },
+): OrganizerCampaignDetail {
   return {
     id: campaign.id,
     slug: campaign.slug,
@@ -417,6 +572,7 @@ function formatOrganizerCampaignDetail(campaign: {
       sortOrder: img.sortOrder,
     })),
     counters: buildCounters(campaign.totalNumbers, campaign.allocations),
+    winner: formatOrganizerCampaignWinner(campaign),
     createdAt: campaign.createdAt.toISOString(),
     updatedAt: campaign.updatedAt.toISOString(),
   };
@@ -703,6 +859,7 @@ async function findUnavailableNumbers(
 
 export function createCore(deps: CoreDependencies): Core {
   const { prisma } = deps;
+  const hasCustomRandom = typeof deps.random === "function";
   const random = deps.random ?? Math.random;
   const clock = deps.clock ?? (() => new Date());
   const environment = deps.environment ?? "development";
@@ -1205,6 +1362,7 @@ export function createCore(deps: CoreDependencies): Core {
             }
           : null,
         counters: buildCounters(campaign.totalNumbers, campaign.allocations),
+        winner: formatPublicCampaignWinner(campaign),
       }));
     },
 
@@ -1288,6 +1446,7 @@ export function createCore(deps: CoreDependencies): Core {
         })),
         counters: buildCounters(campaign.totalNumbers, campaign.allocations),
         numbers,
+        winner: formatPublicCampaignWinner(campaign),
       };
     },
 
@@ -2330,5 +2489,353 @@ export function createCore(deps: CoreDependencies): Core {
     },
 
     setOrderWhatsappStatus,
+
+    async exportPaidNumbersCsv(
+      actorOrganizerId: string,
+      campaignId: string,
+    ): Promise<CoreResult<PaidNumbersCsvExport>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+      const now = clock();
+      await reconcileExpiredOrdersAtomically(prisma, now);
+
+      const campaign = normalizedCampaignId
+        ? await prisma.campaign.findUnique({
+            where: { id: normalizedCampaignId },
+            select: { id: true, slug: true, totalNumbers: true },
+          })
+        : null;
+
+      if (!campaign) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      const paidAllocations = await prisma.numberAllocation.findMany({
+        where: {
+          campaignId: campaign.id,
+          order: { status: "PAID" },
+        },
+        orderBy: { number: "asc" },
+        select: {
+          number: true,
+          order: {
+            select: {
+              publicCode: true,
+              participantName: true,
+              participantWhatsapp: true,
+              participantEmail: true,
+              paymentMethod: true,
+              paidAt: true,
+            },
+          },
+        },
+      });
+
+      const content = buildPaidNumbersCsv(
+        paidAllocations.map((allocation) => ({
+          numberLabel: formatNumberLabel(allocation.number, campaign.totalNumbers),
+          participantName: allocation.order.participantName,
+          participantWhatsapp: allocation.order.participantWhatsapp,
+          participantEmail: allocation.order.participantEmail,
+          paymentMethod: toPaymentMethod(allocation.order.paymentMethod),
+          paidAt: allocation.order.paidAt,
+          orderPublicCode: allocation.order.publicCode,
+        })),
+      );
+
+      return {
+        ok: true,
+        data: {
+          filename: `numeros-pagos-${campaign.slug}.csv`,
+          content,
+          paidNumbersCount: paidAllocations.length,
+          generatedAt: now.toISOString(),
+        },
+      };
+    },
+
+    async registerManualCampaignWinner(
+      actorOrganizerId: string,
+      campaignId: string,
+      input: RegisterManualWinnerInput,
+    ): Promise<CoreResult<CampaignWinnerResult>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+      const rawNote = typeof input.note === "string" ? input.note.trim() : "";
+      const note = rawNote ? rawNote.slice(0, 300) : null;
+      const shouldClose = input.closeCampaign !== false;
+
+      return prisma.$transaction(async (tx) => {
+        const now = clock();
+        await reconcileExpiredOrdersInTx(tx, now);
+
+        const campaign = normalizedCampaignId
+          ? await tx.campaign.findUnique({
+              where: { id: normalizedCampaignId },
+              select: {
+                id: true,
+                slug: true,
+                status: true,
+                totalNumbers: true,
+              },
+            })
+          : null;
+
+        if (!campaign) {
+          return fail<CampaignWinnerResult>({
+            code: "CAMPAIGN_NOT_FOUND",
+            message: "Campanha não encontrada.",
+          });
+        }
+
+        if (
+          !Number.isInteger(input.number) ||
+          input.number < 1 ||
+          input.number > campaign.totalNumbers
+        ) {
+          return fail<CampaignWinnerResult>({
+            code: "INVALID_WINNER_NUMBER",
+            message: `Informe um Número inteiro entre 1 e ${campaign.totalNumbers}.`,
+          });
+        }
+
+        const allocation = await tx.numberAllocation.findFirst({
+          where: {
+            campaignId: campaign.id,
+            number: input.number,
+            order: {
+              status: { in: ["RESERVED", "PAID"] },
+            },
+          },
+          select: {
+            order: {
+              select: {
+                publicCode: true,
+                participantName: true,
+                status: true,
+              },
+            },
+          },
+        });
+
+        const numberStatus: NumberStatus = allocation
+          ? allocation.order.status === "PAID"
+            ? "PAID"
+            : "RESERVED"
+          : "AVAILABLE";
+        const numberWasPaid = numberStatus === "PAID";
+        const participantName = allocation ? allocation.order.participantName : null;
+        const orderPublicCode = allocation ? allocation.order.publicCode : null;
+
+        const audit: CampaignDrawAudit = {
+          method: "MANUAL",
+          drawnAt: now.toISOString(),
+          organizerId: actorResult.data.id,
+          organizerName: actorResult.data.name,
+          numberWasPaid,
+          numberStatusAtRegistration: numberStatus,
+          note,
+          eligiblePaidCount: null,
+          selectedIndex: null,
+          poolHash: null,
+        };
+
+        const updated = await tx.campaign.update({
+          where: { id: campaign.id },
+          data: {
+            status: shouldClose ? "CLOSED" : campaign.status,
+            winnerNumber: input.number,
+            winnerParticipantName: participantName,
+            winnerOrderPublicCode: orderPublicCode,
+            winnerNumberWasPaid: numberWasPaid,
+            winnerDrawMethod: "MANUAL",
+            winnerDrawnAt: now,
+            winnerDrawnByOrganizerId: actorResult.data.id,
+            winnerAuditNote: note,
+            winnerAuditJson: JSON.stringify(audit),
+            updatedAt: now,
+          },
+          select: {
+            id: true,
+            slug: true,
+            status: true,
+            totalNumbers: true,
+            winnerNumber: true,
+            winnerParticipantName: true,
+            winnerOrderPublicCode: true,
+            winnerNumberWasPaid: true,
+            winnerDrawMethod: true,
+            winnerDrawnAt: true,
+            winnerDrawnByOrganizerId: true,
+            winnerAuditNote: true,
+            winnerAuditJson: true,
+            winnerDrawnByOrganizer: {
+              select: { id: true, name: true },
+            },
+          },
+        });
+
+        const winner = formatOrganizerCampaignWinner(updated);
+        if (!winner) {
+          throw new Error("Falha ao formatar ganhador registrado.");
+        }
+
+        return {
+          ok: true as const,
+          data: {
+            campaignId: updated.id,
+            campaignSlug: updated.slug,
+            campaignStatus: toCampaignStatus(updated.status),
+            winner,
+          },
+        };
+      });
+    },
+
+    async drawRandomCampaignWinner(
+      actorOrganizerId: string,
+      campaignId: string,
+      input?: DrawRandomWinnerInput,
+    ): Promise<CoreResult<CampaignWinnerResult>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+      const shouldClose = input?.closeCampaign !== false;
+
+      return prisma.$transaction(async (tx) => {
+        const now = clock();
+        await reconcileExpiredOrdersInTx(tx, now);
+
+        const campaign = normalizedCampaignId
+          ? await tx.campaign.findUnique({
+              where: { id: normalizedCampaignId },
+              select: {
+                id: true,
+                slug: true,
+                status: true,
+                totalNumbers: true,
+              },
+            })
+          : null;
+
+        if (!campaign) {
+          return fail<CampaignWinnerResult>({
+            code: "CAMPAIGN_NOT_FOUND",
+            message: "Campanha não encontrada.",
+          });
+        }
+
+        const paidAllocations = await tx.numberAllocation.findMany({
+          where: {
+            campaignId: campaign.id,
+            order: { status: "PAID" },
+          },
+          orderBy: { number: "asc" },
+          select: {
+            number: true,
+            order: {
+              select: {
+                publicCode: true,
+                participantName: true,
+              },
+            },
+          },
+        });
+
+        if (paidAllocations.length === 0) {
+          return fail<CampaignWinnerResult>({
+            code: "NO_PAID_NUMBERS_FOR_DRAW",
+            message:
+              "Não é possível realizar o sorteio porque ainda não há nenhum Número Pago nesta Campanha.",
+          });
+        }
+
+        const rawIndex = hasCustomRandom
+          ? Math.floor(random() * paidAllocations.length)
+          : randomInt(0, paidAllocations.length);
+        const selectedIndex = Math.max(0, Math.min(paidAllocations.length - 1, rawIndex));
+        const chosen = paidAllocations[selectedIndex];
+        const poolHash = createHash("sha256")
+          .update(paidAllocations.map((item) => item.number).join(","))
+          .digest("hex");
+
+        const audit: CampaignDrawAudit = {
+          method: "RANDOM",
+          drawnAt: now.toISOString(),
+          organizerId: actorResult.data.id,
+          organizerName: actorResult.data.name,
+          numberWasPaid: true,
+          numberStatusAtRegistration: "PAID",
+          note: null,
+          eligiblePaidCount: paidAllocations.length,
+          selectedIndex,
+          poolHash,
+        };
+
+        const updated = await tx.campaign.update({
+          where: { id: campaign.id },
+          data: {
+            status: shouldClose ? "CLOSED" : campaign.status,
+            winnerNumber: chosen.number,
+            winnerParticipantName: chosen.order.participantName,
+            winnerOrderPublicCode: chosen.order.publicCode,
+            winnerNumberWasPaid: true,
+            winnerDrawMethod: "RANDOM",
+            winnerDrawnAt: now,
+            winnerDrawnByOrganizerId: actorResult.data.id,
+            winnerAuditNote: null,
+            winnerAuditJson: JSON.stringify(audit),
+            updatedAt: now,
+          },
+          select: {
+            id: true,
+            slug: true,
+            status: true,
+            totalNumbers: true,
+            winnerNumber: true,
+            winnerParticipantName: true,
+            winnerOrderPublicCode: true,
+            winnerNumberWasPaid: true,
+            winnerDrawMethod: true,
+            winnerDrawnAt: true,
+            winnerDrawnByOrganizerId: true,
+            winnerAuditNote: true,
+            winnerAuditJson: true,
+            winnerDrawnByOrganizer: {
+              select: { id: true, name: true },
+            },
+          },
+        });
+
+        const winner = formatOrganizerCampaignWinner(updated);
+        if (!winner) {
+          throw new Error("Falha ao formatar ganhador sorteado.");
+        }
+
+        return {
+          ok: true as const,
+          data: {
+            campaignId: updated.id,
+            campaignSlug: updated.slug,
+            campaignStatus: toCampaignStatus(updated.status),
+            winner,
+          },
+        };
+      });
+    },
   };
 }

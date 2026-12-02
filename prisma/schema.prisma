@@ -8,13 +8,14 @@ datasource db {
 }
 
 model Organizer {
-  id              String   @id @default(cuid())
+  id              String     @id @default(cuid())
   name            String
-  email           String   @unique
+  email           String     @unique
   passwordHash    String
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
   confirmedOrders Order[]
+  drawnCampaigns  Campaign[] @relation("CampaignWinnerDrawnBy")
 }
 
 model Campaign {
@@ -38,11 +39,21 @@ model Campaign {
   automaticPixProvider         String?
   automaticPixAccessToken      String?
   automaticPixWebhookSecret    String?
+  winnerNumber                 Int?
+  winnerParticipantName        String?
+  winnerOrderPublicCode        String?
+  winnerNumberWasPaid          Boolean?
+  winnerDrawMethod             String?
+  winnerDrawnAt                DateTime?
+  winnerDrawnByOrganizerId     String?
+  winnerAuditNote              String?
+  winnerAuditJson              String?
   createdAt                    DateTime           @default(now())
   updatedAt                    DateTime           @updatedAt
   images                       CampaignImage[]
   orders                       Order[]
   allocations                  NumberAllocation[]
+  winnerDrawnByOrganizer       Organizer?         @relation("CampaignWinnerDrawnBy", fields: [winnerDrawnByOrganizerId], references: [id], onDelete: SetNull)
 }
 
 model CampaignImage {

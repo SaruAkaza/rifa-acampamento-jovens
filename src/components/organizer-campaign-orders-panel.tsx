@@ -11,6 +11,7 @@ import {
   type PaymentMethod,
   type WhatsappDeliveryStatus,
 } from "@/core/client";
+import { OrganizerCampaignDrawCard } from "./organizer-campaign-draw-card";
 
 const ORDER_STATUS_META: Record<OrderStatus, { label: string; className: string }> = {
   RESERVED: {
@@ -304,6 +305,12 @@ export function OrganizerCampaignOrdersPanel({
           </p>
         </button>
       </section>
+
+      {/* Sorteio, Registro de Ganhador e Exportação CSV */}
+      <OrganizerCampaignDrawCard
+        campaign={panel.campaign}
+        onWinnerUpdated={() => void fetchPanel(filters)}
+      />
 
       {/* Busca e filtros */}
       <section

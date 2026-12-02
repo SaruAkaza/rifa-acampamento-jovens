@@ -21,5 +21,6 @@ export async function GET(
     acceptsCash: campaign.acceptsCash,
     counters: campaign.counters,
     numbers: campaign.numbers,
+    winner: campaign.winner,
   });
 }

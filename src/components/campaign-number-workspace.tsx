@@ -8,6 +8,7 @@ import {
   type CampaignCounters,
   type CampaignStatus,
   type PublicCampaignNumber,
+  type PublicCampaignWinner,
   type PublicOrderDetail,
   type QuickPickResult,
 } from "@/core/client";
@@ -26,6 +27,18 @@ interface CampaignNumberWorkspaceProps {
   initialAcceptsCash: boolean;
   initialCounters: CampaignCounters;
   initialNumbers: PublicCampaignNumber[];
+  initialWinner: PublicCampaignWinner | null;
+}
+
+function formatWinnerDateTimeBr(iso: string): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
 }
 
 interface OccupiedInspector {
@@ -48,12 +61,14 @@ export function CampaignNumberWorkspace({
   initialAcceptsCash,
   initialCounters,
   initialNumbers,
+  initialWinner,
 }: CampaignNumberWorkspaceProps) {
   const router = useRouter();
   const [campaignStatus, setCampaignStatus] = useState<CampaignStatus>(initialStatus);
   const [acceptsCash, setAcceptsCash] = useState<boolean>(initialAcceptsCash);
   const [counters, setCounters] = useState<CampaignCounters>(initialCounters);
   const [numbers, setNumbers] = useState<PublicCampaignNumber[]>(initialNumbers);
+  const [winner, setWinner] = useState<PublicCampaignWinner | null>(initialWinner);
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
   const [hasHydratedSelection, setHasHydratedSelection] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>("ALL");
@@ -90,6 +105,7 @@ export function CampaignNumberWorkspace({
         acceptsCash?: boolean;
         counters: CampaignCounters;
         numbers: PublicCampaignNumber[];
+        winner?: PublicCampaignWinner | null;
       };
       setCampaignStatus(data.status);
       if (typeof data.acceptsCash === "boolean") {
@@ -97,6 +113,9 @@ export function CampaignNumberWorkspace({
       }
       setCounters(data.counters);
       setNumbers(data.numbers);
+      if (data.winner !== undefined) {
+        setWinner(data.winner);
+      }
 
       const nextAvailable = new Set<number>();
       for (const item of data.numbers) {
@@ -369,6 +388,46 @@ export function CampaignNumberWorkspace({
 
   return (
     <div className={isActive ? "space-y-6 pb-40" : "space-y-6 pb-10"}>
+      {/* Resultado do Sorteio / Ganhador */}
+      {winner ? (
+        <section
+          aria-label="Resultado do sorteio"
+          className="rounded-2xl border-2 border-[#F59E0B] bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7] p-6 shadow-xs"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="inline-flex items-center rounded-full border border-[#F59E0B]/40 bg-white/80 px-3 py-1 text-xs font-semibold text-[#92400E]">
+                {winner.drawMethod === "RANDOM"
+                  ? "Sorteio aleatório auditável"
+                  : "Resultado registrado"}
+              </span>
+              <h2 className="mt-2 text-xl font-bold text-[#122620] sm:text-2xl">
+                {winner.participantName
+                  ? `Parabéns, ${winner.participantName}!`
+                  : `Número ${winner.label} apurado`}
+              </h2>
+              <p className="mt-1 text-sm text-[#78350F]">
+                Apurado em {formatWinnerDateTimeBr(winner.drawnAt)} (horário de Brasília)
+              </p>
+              {!winner.numberWasPaid ? (
+                <p className="mt-2 text-xs font-medium text-[#92400E]">
+                  Observação: este Número não constava como Pago no momento do registro.
+                </p>
+              ) : null}
+            </div>
+
+            <div className="shrink-0 rounded-2xl border border-[#F59E0B]/40 bg-white px-6 py-4 text-center shadow-xs">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-[#92400E]">
+                Número sorteado
+              </span>
+              <span className="tabular-nums mt-1 block text-3xl font-extrabold text-[#166534]">
+                {winner.label}
+              </span>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {/* Contadores em tempo real da Campanha */}
       <section
         aria-label="Contadores de Números da Campanha"
@@ -570,12 +629,22 @@ export function CampaignNumberWorkspace({
           >
             {filteredNumbers.map((item) => {
               const isSelected = selectedSet.has(item.number);
+              const isWinnerNumber = winner?.number === item.number;
 
               let stateClasses =
                 "border-[#CBD5E1] bg-white text-[#122620] hover:border-[#166534] hover:bg-[#E8F5EC]";
               let statusText = "Disponível";
 
-              if (!isActive && item.status === "AVAILABLE") {
+              if (isWinnerNumber) {
+                stateClasses =
+                  "border-[#D97706] bg-[#FEF3C7] text-[#92400E] ring-2 ring-[#F59E0B] ring-offset-1";
+                statusText =
+                  item.status === "PAID"
+                    ? "Pago (Ganhador)"
+                    : item.status === "RESERVED"
+                      ? "Reservado (Ganhador)"
+                      : "Ganhador";
+              } else if (!isActive && item.status === "AVAILABLE") {
                 stateClasses =
                   "border-[#E2E8E2] bg-[#F8F9F6] text-[#4B5D56] cursor-default";
               } else if (isSelected) {

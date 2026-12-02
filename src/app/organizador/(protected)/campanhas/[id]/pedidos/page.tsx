@@ -49,6 +49,13 @@ export default async function OrganizerCampaignOrdersPage({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <a
+            href={`/api/organizador/campanhas/${campaign.id}/exportar-csv`}
+            download
+            className="inline-flex items-center justify-center rounded-xl border border-[#166534]/30 bg-[#E8F5EC] px-4 py-2 text-sm font-semibold text-[#166534] hover:bg-[#D5EDD9]"
+          >
+            Exportar CSV (Pagos)
+          </a>
           <Link
             href={`/organizador/campanhas/${campaign.id}/editar`}
             className="inline-flex items-center justify-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2 text-sm font-semibold text-[#122620] hover:bg-[#F8F9F6]"

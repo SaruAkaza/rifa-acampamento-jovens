@@ -22,6 +22,8 @@ const CORE_ERROR_STATUS_MAP: Partial<Record<CoreErrorCode, number>> = {
   ORDER_NOT_CANCELLABLE: 409,
   ORDER_NOT_PAID: 409,
   INVALID_WHATSAPP_STATUS: 400,
+  INVALID_WINNER_NUMBER: 400,
+  NO_PAID_NUMBERS_FOR_DRAW: 409,
 };
 
 export function coreErrorResponse(error: CoreError): NextResponse {

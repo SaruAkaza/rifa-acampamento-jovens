@@ -87,6 +87,7 @@ export default async function CampaignDetailPage(props: {
         initialAcceptsCash={campaign.acceptsCash}
         initialCounters={campaign.counters}
         initialNumbers={campaign.numbers}
+        initialWinner={campaign.winner}
       />
     </main>
   );

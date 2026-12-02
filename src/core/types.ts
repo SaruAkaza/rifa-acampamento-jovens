@@ -7,6 +7,60 @@ export type AutomaticPixProvider = "MERCADO_PAGO";
 export type PaymentMethod = "PIX" | "CASH";
 export type OrderStatus = "RESERVED" | "PAID" | "EXPIRED" | "CANCELLED";
 export type WhatsappDeliveryStatus = "PENDING" | "SENT";
+export type WinnerDrawMethod = "MANUAL" | "RANDOM";
+
+export interface PublicCampaignWinner {
+  number: number;
+  label: string;
+  participantName: string | null;
+  drawMethod: WinnerDrawMethod;
+  drawnAt: string;
+  numberWasPaid: boolean;
+}
+
+export interface CampaignDrawAudit {
+  method: WinnerDrawMethod;
+  drawnAt: string;
+  organizerId: string | null;
+  organizerName: string | null;
+  numberWasPaid: boolean;
+  numberStatusAtRegistration: NumberStatus;
+  note: string | null;
+  eligiblePaidCount: number | null;
+  selectedIndex: number | null;
+  poolHash: string | null;
+}
+
+export interface OrganizerCampaignWinner extends PublicCampaignWinner {
+  orderPublicCode: string | null;
+  drawnByOrganizerName: string | null;
+  audit: CampaignDrawAudit;
+  warning: string | null;
+}
+
+export interface PaidNumbersCsvExport {
+  filename: string;
+  content: string;
+  paidNumbersCount: number;
+  generatedAt: string;
+}
+
+export interface RegisterManualWinnerInput {
+  number: number;
+  closeCampaign?: boolean;
+  note?: string | null;
+}
+
+export interface DrawRandomWinnerInput {
+  closeCampaign?: boolean;
+}
+
+export interface CampaignWinnerResult {
+  campaignId: string;
+  campaignSlug: string;
+  campaignStatus: CampaignStatus;
+  winner: OrganizerCampaignWinner;
+}
 
 export interface PublicCampaignImage {
   id: string;
@@ -33,6 +87,7 @@ export interface PublicCampaignSummary {
   maxNumbersPerOrder: number;
   coverImage: PublicCampaignImage | null;
   counters: CampaignCounters;
+  winner: PublicCampaignWinner | null;
 }
 
 export interface PublicCampaignNumber {
@@ -60,6 +115,7 @@ export interface PublicCampaignDetail {
   images: PublicCampaignImage[];
   counters: CampaignCounters;
   numbers: PublicCampaignNumber[];
+  winner: PublicCampaignWinner | null;
 }
 
 export interface SelectedNumberItem {
@@ -180,6 +236,7 @@ export interface OrganizerCampaignSummary {
   acceptsCash: boolean;
   coverImage: PublicCampaignImage | null;
   counters: CampaignCounters;
+  winner: OrganizerCampaignWinner | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -207,6 +264,7 @@ export interface OrganizerCampaignDetail {
   hasAutomaticPixWebhookSecret: boolean;
   images: PublicCampaignImage[];
   counters: CampaignCounters;
+  winner: OrganizerCampaignWinner | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -269,7 +327,9 @@ export type CoreErrorCode =
   | "PAYMENT_CONFLICT"
   | "ORDER_NOT_CANCELLABLE"
   | "ORDER_NOT_PAID"
-  | "INVALID_WHATSAPP_STATUS";
+  | "INVALID_WHATSAPP_STATUS"
+  | "INVALID_WINNER_NUMBER"
+  | "NO_PAID_NUMBERS_FOR_DRAW";
 
 export interface CoreError {
   code: CoreErrorCode;
@@ -494,4 +554,18 @@ export interface Core {
     status: WhatsappDeliveryStatus,
     options?: { receiptBaseUrl?: string },
   ): Promise<CoreResult<OrganizerOrderItem>>;
+  exportPaidNumbersCsv(
+    actorOrganizerId: string,
+    campaignId: string,
+  ): Promise<CoreResult<PaidNumbersCsvExport>>;
+  registerManualCampaignWinner(
+    actorOrganizerId: string,
+    campaignId: string,
+    input: RegisterManualWinnerInput,
+  ): Promise<CoreResult<CampaignWinnerResult>>;
+  drawRandomCampaignWinner(
+    actorOrganizerId: string,
+    campaignId: string,
+    input?: DrawRandomWinnerInput,
+  ): Promise<CoreResult<CampaignWinnerResult>>;
 }
