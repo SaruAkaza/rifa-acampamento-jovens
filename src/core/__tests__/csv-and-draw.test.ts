@@ -344,14 +344,10 @@ describe("Core — Exportação CSV e Sorteio / Registro de Ganhador", () => {
 
   it("sorteia aleatoriamente apenas entre Números Pagos e grava registro completo de auditoria", async () => {
     const now = new Date("2026-09-14T18:00:00.000Z");
-    let randomCallCount = 0;
+    let isDrawPhase = false;
     const { core, organizer, campaign } = await setupTest({
       clock: () => now,
-      random: () => {
-        randomCallCount += 1;
-        // Para geração de códigos públicos usa primeiros valores; no sorteio escolherá índice 1 de 3 -> 0.5
-        return randomCallCount >= 20 ? 0.5 : 0.1;
-      },
+      random: () => (isDrawPhase ? 0.5 : 0.1),
     });
 
     // Números pagos: 10, 20 e 30
@@ -387,8 +383,8 @@ describe("Core — Exportação CSV e Sorteio / Registro de Ganhador", () => {
     });
     expect(reserved.ok).toBe(true);
 
-    // Avança randomCallCount para garantir 0.5 no sorteio (índice 1 de [10, 20, 30] => Número 20)
-    randomCallCount = 25;
+    // Ativa o retorno 0.5 para o sorteio (índice 1 de [10, 20, 30] => Número 20)
+    isDrawPhase = true;
     const drawResult = await core.drawRandomCampaignWinner(organizer.id, campaign.id);
     expect(drawResult.ok).toBe(true);
     if (!drawResult.ok) return;

@@ -2566,141 +2566,76 @@ export function createCore(deps: CoreDependencies): Core {
       campaignId: string,
       input: RegisterManualWinnerInput,
     ): Promise<CoreResult<CampaignWinnerResult>> {
-      const actorResult = await requireActorOrganizer(actorOrganizerId);
-      if (!actorResult.ok) {
-        return actorResult;
-      }
-
-      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
       const rawNote = typeof input.note === "string" ? input.note.trim() : "";
       const note = rawNote ? rawNote.slice(0, 300) : null;
-      const shouldClose = input.closeCampaign !== false;
 
-      return prisma.$transaction(async (tx) => {
-        const now = clock();
-        await reconcileExpiredOrdersInTx(tx, now);
+      return persistCampaignWinnerForOrganizer(
+        actorOrganizerId,
+        campaignId,
+        input.closeCampaign,
+        async ({ tx, now, actor, campaign }) => {
+          if (
+            !Number.isInteger(input.number) ||
+            input.number < 1 ||
+            input.number > campaign.totalNumbers
+          ) {
+            return fail({
+              code: "INVALID_WINNER_NUMBER",
+              message: `Informe um Número inteiro entre 1 e ${campaign.totalNumbers}.`,
+            });
+          }
 
-        const campaign = normalizedCampaignId
-          ? await tx.campaign.findUnique({
-              where: { id: normalizedCampaignId },
-              select: {
-                id: true,
-                slug: true,
-                status: true,
-                totalNumbers: true,
-              },
-            })
-          : null;
-
-        if (!campaign) {
-          return fail<CampaignWinnerResult>({
-            code: "CAMPAIGN_NOT_FOUND",
-            message: "Campanha não encontrada.",
-          });
-        }
-
-        if (
-          !Number.isInteger(input.number) ||
-          input.number < 1 ||
-          input.number > campaign.totalNumbers
-        ) {
-          return fail<CampaignWinnerResult>({
-            code: "INVALID_WINNER_NUMBER",
-            message: `Informe um Número inteiro entre 1 e ${campaign.totalNumbers}.`,
-          });
-        }
-
-        const allocation = await tx.numberAllocation.findFirst({
-          where: {
-            campaignId: campaign.id,
-            number: input.number,
-            order: {
-              status: { in: ["RESERVED", "PAID"] },
-            },
-          },
-          select: {
-            order: {
-              select: {
-                publicCode: true,
-                participantName: true,
-                status: true,
+          const allocation = await tx.numberAllocation.findFirst({
+            where: {
+              campaignId: campaign.id,
+              number: input.number,
+              order: {
+                status: { in: ["RESERVED", "PAID"] },
               },
             },
-          },
-        });
-
-        const numberStatus: NumberStatus = allocation
-          ? allocation.order.status === "PAID"
-            ? "PAID"
-            : "RESERVED"
-          : "AVAILABLE";
-        const numberWasPaid = numberStatus === "PAID";
-        const participantName = allocation ? allocation.order.participantName : null;
-        const orderPublicCode = allocation ? allocation.order.publicCode : null;
-
-        const audit: CampaignDrawAudit = {
-          method: "MANUAL",
-          drawnAt: now.toISOString(),
-          organizerId: actorResult.data.id,
-          organizerName: actorResult.data.name,
-          numberWasPaid,
-          numberStatusAtRegistration: numberStatus,
-          note,
-          eligiblePaidCount: null,
-          selectedIndex: null,
-          poolHash: null,
-        };
-
-        const updated = await tx.campaign.update({
-          where: { id: campaign.id },
-          data: {
-            status: shouldClose ? "CLOSED" : campaign.status,
-            winnerNumber: input.number,
-            winnerParticipantName: participantName,
-            winnerOrderPublicCode: orderPublicCode,
-            winnerNumberWasPaid: numberWasPaid,
-            winnerDrawMethod: "MANUAL",
-            winnerDrawnAt: now,
-            winnerDrawnByOrganizerId: actorResult.data.id,
-            winnerAuditNote: note,
-            winnerAuditJson: JSON.stringify(audit),
-            updatedAt: now,
-          },
-          select: {
-            id: true,
-            slug: true,
-            status: true,
-            totalNumbers: true,
-            winnerNumber: true,
-            winnerParticipantName: true,
-            winnerOrderPublicCode: true,
-            winnerNumberWasPaid: true,
-            winnerDrawMethod: true,
-            winnerDrawnAt: true,
-            winnerDrawnByOrganizerId: true,
-            winnerAuditNote: true,
-            winnerAuditJson: true,
-            winnerDrawnByOrganizer: {
-              select: { id: true, name: true },
+            select: {
+              order: {
+                select: {
+                  publicCode: true,
+                  participantName: true,
+                  status: true,
+                },
+              },
             },
-          },
-        });
+          });
 
-        const winner = formatOrganizerCampaignWinner(updated);
-        if (!winner) {
-          throw new Error("Falha ao formatar ganhador registrado.");
-        }
+          const numberStatus: NumberStatus = allocation
+            ? allocation.order.status === "PAID"
+              ? "PAID"
+              : "RESERVED"
+            : "AVAILABLE";
+          const numberWasPaid = numberStatus === "PAID";
 
-        return {
-          ok: true as const,
-          data: {
-            campaignId: updated.id,
-            campaignSlug: updated.slug,
-            campaignStatus: toCampaignStatus(updated.status),
-            winner,
-          },
-        };
-      });
+          return {
+            ok: true as const,
+            data: {
+              number: input.number,
+              participantName: allocation ? allocation.order.participantName : null,
+              orderPublicCode: allocation ? allocation.order.publicCode : null,
+              numberWasPaid,
+              drawMethod: "MANUAL" as const,
+              note,
+              audit: {
+                method: "MANUAL",
+                drawnAt: now.toISOString(),
+                organizerId: actor.id,
+                organizerName: actor.name,
+                numberWasPaid,
+                numberStatusAtRegistration: numberStatus,
+                note,
+                eligiblePaidCount: null,
+                selectedIndex: null,
+                poolHash: null,
+              },
+            },
+          };
+        },
+      );
     },
 
     async drawRandomCampaignWinner(
@@ -2708,134 +2643,185 @@ export function createCore(deps: CoreDependencies): Core {
       campaignId: string,
       input?: DrawRandomWinnerInput,
     ): Promise<CoreResult<CampaignWinnerResult>> {
-      const actorResult = await requireActorOrganizer(actorOrganizerId);
-      if (!actorResult.ok) {
-        return actorResult;
-      }
-
-      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
-      const shouldClose = input?.closeCampaign !== false;
-
-      return prisma.$transaction(async (tx) => {
-        const now = clock();
-        await reconcileExpiredOrdersInTx(tx, now);
-
-        const campaign = normalizedCampaignId
-          ? await tx.campaign.findUnique({
-              where: { id: normalizedCampaignId },
-              select: {
-                id: true,
-                slug: true,
-                status: true,
-                totalNumbers: true,
-              },
-            })
-          : null;
-
-        if (!campaign) {
-          return fail<CampaignWinnerResult>({
-            code: "CAMPAIGN_NOT_FOUND",
-            message: "Campanha não encontrada.",
-          });
-        }
-
-        const paidAllocations = await tx.numberAllocation.findMany({
-          where: {
-            campaignId: campaign.id,
-            order: { status: "PAID" },
-          },
-          orderBy: { number: "asc" },
-          select: {
-            number: true,
-            order: {
-              select: {
-                publicCode: true,
-                participantName: true,
+      return persistCampaignWinnerForOrganizer(
+        actorOrganizerId,
+        campaignId,
+        input?.closeCampaign,
+        async ({ tx, now, actor, campaign }) => {
+          const paidAllocations = await tx.numberAllocation.findMany({
+            where: {
+              campaignId: campaign.id,
+              order: { status: "PAID" },
+            },
+            orderBy: { number: "asc" },
+            select: {
+              number: true,
+              order: {
+                select: {
+                  publicCode: true,
+                  participantName: true,
+                },
               },
             },
-          },
-        });
-
-        if (paidAllocations.length === 0) {
-          return fail<CampaignWinnerResult>({
-            code: "NO_PAID_NUMBERS_FOR_DRAW",
-            message:
-              "Não é possível realizar o sorteio porque ainda não há nenhum Número Pago nesta Campanha.",
           });
-        }
 
-        const rawIndex = hasCustomRandom
-          ? Math.floor(random() * paidAllocations.length)
-          : randomInt(0, paidAllocations.length);
-        const selectedIndex = Math.max(0, Math.min(paidAllocations.length - 1, rawIndex));
-        const chosen = paidAllocations[selectedIndex];
-        const poolHash = createHash("sha256")
-          .update(paidAllocations.map((item) => item.number).join(","))
-          .digest("hex");
+          if (paidAllocations.length === 0) {
+            return fail({
+              code: "NO_PAID_NUMBERS_FOR_DRAW",
+              message:
+                "Não é possível realizar o sorteio porque ainda não há nenhum Número Pago nesta Campanha.",
+            });
+          }
 
-        const audit: CampaignDrawAudit = {
-          method: "RANDOM",
-          drawnAt: now.toISOString(),
-          organizerId: actorResult.data.id,
-          organizerName: actorResult.data.name,
-          numberWasPaid: true,
-          numberStatusAtRegistration: "PAID",
-          note: null,
-          eligiblePaidCount: paidAllocations.length,
-          selectedIndex,
-          poolHash,
-        };
+          const rawIndex = hasCustomRandom
+            ? Math.floor(random() * paidAllocations.length)
+            : randomInt(0, paidAllocations.length);
+          const selectedIndex = Math.max(0, Math.min(paidAllocations.length - 1, rawIndex));
+          const chosen = paidAllocations[selectedIndex];
+          const poolHash = createHash("sha256")
+            .update(paidAllocations.map((item) => item.number).join(","))
+            .digest("hex");
 
-        const updated = await tx.campaign.update({
-          where: { id: campaign.id },
-          data: {
-            status: shouldClose ? "CLOSED" : campaign.status,
-            winnerNumber: chosen.number,
-            winnerParticipantName: chosen.order.participantName,
-            winnerOrderPublicCode: chosen.order.publicCode,
-            winnerNumberWasPaid: true,
-            winnerDrawMethod: "RANDOM",
-            winnerDrawnAt: now,
-            winnerDrawnByOrganizerId: actorResult.data.id,
-            winnerAuditNote: null,
-            winnerAuditJson: JSON.stringify(audit),
-            updatedAt: now,
-          },
-          select: {
-            id: true,
-            slug: true,
-            status: true,
-            totalNumbers: true,
-            winnerNumber: true,
-            winnerParticipantName: true,
-            winnerOrderPublicCode: true,
-            winnerNumberWasPaid: true,
-            winnerDrawMethod: true,
-            winnerDrawnAt: true,
-            winnerDrawnByOrganizerId: true,
-            winnerAuditNote: true,
-            winnerAuditJson: true,
-            winnerDrawnByOrganizer: {
-              select: { id: true, name: true },
+          return {
+            ok: true as const,
+            data: {
+              number: chosen.number,
+              participantName: chosen.order.participantName,
+              orderPublicCode: chosen.order.publicCode,
+              numberWasPaid: true,
+              drawMethod: "RANDOM" as const,
+              note: null,
+              audit: {
+                method: "RANDOM",
+                drawnAt: now.toISOString(),
+                organizerId: actor.id,
+                organizerName: actor.name,
+                numberWasPaid: true,
+                numberStatusAtRegistration: "PAID",
+                note: null,
+                eligiblePaidCount: paidAllocations.length,
+                selectedIndex,
+                poolHash,
+              },
             },
-          },
-        });
-
-        const winner = formatOrganizerCampaignWinner(updated);
-        if (!winner) {
-          throw new Error("Falha ao formatar ganhador sorteado.");
-        }
-
-        return {
-          ok: true as const,
-          data: {
-            campaignId: updated.id,
-            campaignSlug: updated.slug,
-            campaignStatus: toCampaignStatus(updated.status),
-            winner,
-          },
-        };
-      });
+          };
+        },
+      );
     },
   };
+
+  async function persistCampaignWinnerForOrganizer(
+    actorOrganizerId: string,
+    campaignId: string,
+    closeCampaign: boolean | undefined,
+    resolveSelection: (params: {
+      tx: Prisma.TransactionClient;
+      now: Date;
+      actor: OrganizerAccount;
+      campaign: { id: string; slug: string; status: string; totalNumbers: number };
+    }) => Promise<
+      CoreResult<{
+        number: number;
+        participantName: string | null;
+        orderPublicCode: string | null;
+        numberWasPaid: boolean;
+        drawMethod: WinnerDrawMethod;
+        note: string | null;
+        audit: CampaignDrawAudit;
+      }>
+    >,
+  ): Promise<CoreResult<CampaignWinnerResult>> {
+    const actorResult = await requireActorOrganizer(actorOrganizerId);
+    if (!actorResult.ok) {
+      return actorResult;
+    }
+
+    const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+    const shouldClose = closeCampaign !== false;
+
+    return prisma.$transaction(async (tx) => {
+      const now = clock();
+      await reconcileExpiredOrdersInTx(tx, now);
+
+      const campaign = normalizedCampaignId
+        ? await tx.campaign.findUnique({
+            where: { id: normalizedCampaignId },
+            select: {
+              id: true,
+              slug: true,
+              status: true,
+              totalNumbers: true,
+            },
+          })
+        : null;
+
+      if (!campaign) {
+        return fail<CampaignWinnerResult>({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      const selectionResult = await resolveSelection({
+        tx,
+        now,
+        actor: actorResult.data,
+        campaign,
+      });
+      if (!selectionResult.ok) {
+        return selectionResult;
+      }
+
+      const selected = selectionResult.data;
+      const updated = await tx.campaign.update({
+        where: { id: campaign.id },
+        data: {
+          status: shouldClose ? "CLOSED" : campaign.status,
+          winnerNumber: selected.number,
+          winnerParticipantName: selected.participantName,
+          winnerOrderPublicCode: selected.orderPublicCode,
+          winnerNumberWasPaid: selected.numberWasPaid,
+          winnerDrawMethod: selected.drawMethod,
+          winnerDrawnAt: now,
+          winnerDrawnByOrganizerId: actorResult.data.id,
+          winnerAuditNote: selected.note,
+          winnerAuditJson: JSON.stringify(selected.audit),
+          updatedAt: now,
+        },
+        select: {
+          id: true,
+          slug: true,
+          status: true,
+          totalNumbers: true,
+          winnerNumber: true,
+          winnerParticipantName: true,
+          winnerOrderPublicCode: true,
+          winnerNumberWasPaid: true,
+          winnerDrawMethod: true,
+          winnerDrawnAt: true,
+          winnerDrawnByOrganizerId: true,
+          winnerAuditNote: true,
+          winnerAuditJson: true,
+          winnerDrawnByOrganizer: {
+            select: { id: true, name: true },
+          },
+        },
+      });
+
+      const winner = formatOrganizerCampaignWinner(updated);
+      if (!winner) {
+        throw new Error("Falha ao formatar ganhador registrado.");
+      }
+
+      return {
+        ok: true as const,
+        data: {
+          campaignId: updated.id,
+          campaignSlug: updated.slug,
+          campaignStatus: toCampaignStatus(updated.status),
+          winner,
+        },
+      };
+    });
+  }
 }

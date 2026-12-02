@@ -1,4 +1,10 @@
-export { formatCurrencyBrl, formatNumberLabel, formatWhatsappDisplay, slugifyText } from "./format";
+export {
+  formatCurrencyBrl,
+  formatDateTimeBr,
+  formatNumberLabel,
+  formatWhatsappDisplay,
+  slugifyText,
+} from "./format";
 export type {
   AuthenticateOrganizerInput,
   AutomaticPixProvider,

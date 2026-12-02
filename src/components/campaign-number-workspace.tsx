@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   formatCurrencyBrl,
+  formatDateTimeBr,
   formatNumberLabel,
   type CampaignCounters,
   type CampaignStatus,
@@ -28,17 +29,6 @@ interface CampaignNumberWorkspaceProps {
   initialCounters: CampaignCounters;
   initialNumbers: PublicCampaignNumber[];
   initialWinner: PublicCampaignWinner | null;
-}
-
-function formatWinnerDateTimeBr(iso: string): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
 }
 
 interface OccupiedInspector {
@@ -407,7 +397,7 @@ export function CampaignNumberWorkspace({
                   : `Número ${winner.label} apurado`}
               </h2>
               <p className="mt-1 text-sm text-[#78350F]">
-                Apurado em {formatWinnerDateTimeBr(winner.drawnAt)} (horário de Brasília)
+                Apurado em {formatDateTimeBr(winner.drawnAt)} (horário de Brasília)
               </p>
               {!winner.numberWasPaid ? (
                 <p className="mt-2 text-xs font-medium text-[#92400E]">
