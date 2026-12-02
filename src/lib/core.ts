@@ -2,6 +2,7 @@ import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import {
   createCore,
+  createEvolutionWhatsappNotifier,
   createLocalPreviewMailer,
   createMercadoPagoPixGateway,
   createResendMailer,
@@ -38,6 +39,20 @@ function buildMailer(environment: CoreEnvironment) {
   return createLocalPreviewMailer({
     outputDir: path.join(process.cwd(), "data", "email-previews"),
     logger: console,
+  });
+}
+
+function buildWhatsappNotifier() {
+  const baseUrl = process.env.EVOLUTION_API_URL?.trim();
+  const apiKey = process.env.EVOLUTION_API_KEY?.trim();
+  const instance = process.env.EVOLUTION_INSTANCE?.trim();
+  if (!baseUrl || !apiKey || !instance) {
+    return undefined;
+  }
+  return createEvolutionWhatsappNotifier({
+    baseUrl,
+    apiKey,
+    instance,
   });
 }
 
@@ -78,6 +93,8 @@ export function getCore(): Core {
       prisma: getPrismaClient(),
       environment,
       mailer: buildMailer(environment),
+      whatsappNotifier: buildWhatsappNotifier(),
+      appUrl: process.env.APP_URL?.trim() || undefined,
       pixGateway: buildPixGateway(environment),
     });
   }

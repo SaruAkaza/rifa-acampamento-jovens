@@ -20,6 +20,7 @@ Aplicação web multi-campanhas para organizar ações entre amigos e arrecadaç
 - Consulta de pedidos e números em `/meus-numeros` utilizando o WhatsApp informado na reserva.
 - Página individual do comprovante com código público do pedido, QR Code Pix (quando pendente) e opção de envio por e-mail via Resend.
 - Disparo de confirmação no WhatsApp em um clique pelo painel do organizador, já com resumo dos números e link do comprovante.
+- Envio automático opcional pela Evolution API assim que o pagamento é confirmado, quando as variáveis de ambiente estiverem configuradas.
 
 ### Painel do organizador e dashboard gerencial
 - Gestão de campanhas em rascunho, ativas ou encerradas, com upload local de imagens ou cadastro por URL.
@@ -66,6 +67,9 @@ Principais variáveis disponíveis:
 | `INITIAL_ORGANIZER_PASSWORD` | Senha do organizador inicial criado no primeiro boot |
 | `RESEND_API_KEY` | Chave opcional do Resend para enviar comprovantes por e-mail em produção |
 | `EMAIL_FROM` | Remetente verificado no Resend |
+| `EVOLUTION_API_URL` | URL base opcional da Evolution API para envio automático no WhatsApp |
+| `EVOLUTION_API_KEY` | Chave de API da instância na Evolution API |
+| `EVOLUTION_INSTANCE` | Nome da instância conectada na Evolution API |
 | `MERCADO_PAGO_FALLBACK_PAYER_EMAIL` | E-mail padrão enviado ao Mercado Pago quando o participante não informa e-mail |
 
 Para testes locais sem definir `INITIAL_ORGANIZER_EMAIL` e `INITIAL_ORGANIZER_PASSWORD`, o seed usa as credenciais de desenvolvimento configuradas em `src/core/seed.ts` (`organizador@igreja.local` / `acampamento2026`). Em produção, defina suas próprias credenciais antes de subir a aplicação e altere a senha em `/organizador/equipe`.

@@ -873,6 +873,8 @@ export function createCore(deps: CoreDependencies): Core {
   const clock = deps.clock ?? (() => new Date());
   const environment = deps.environment ?? "development";
   const mailer = deps.mailer ?? null;
+  const whatsappNotifier = deps.whatsappNotifier ?? null;
+  const appUrl = deps.appUrl?.trim() || undefined;
   const pixGateway = deps.pixGateway ?? null;
   const logger = deps.logger ?? console;
 
@@ -881,6 +883,7 @@ export function createCore(deps: CoreDependencies): Core {
     order: PublicOrderDetail;
     newlyPaid: boolean;
     participantEmail: string | null;
+    participantWhatsapp: string;
   };
 
   /**
@@ -940,6 +943,7 @@ export function createCore(deps: CoreDependencies): Core {
                 order: formatPublicOrder(order),
                 newlyPaid: false,
                 participantEmail: order.participantEmail,
+                participantWhatsapp: order.participantWhatsapp,
               },
             };
           }
@@ -983,6 +987,7 @@ export function createCore(deps: CoreDependencies): Core {
                 order: formatPublicOrder(reactivated),
                 newlyPaid: true,
                 participantEmail: reactivated.participantEmail,
+                participantWhatsapp: reactivated.participantWhatsapp,
               },
             };
           }
@@ -1017,6 +1022,7 @@ export function createCore(deps: CoreDependencies): Core {
                   order: formatPublicOrder(current),
                   newlyPaid: false,
                   participantEmail: current.participantEmail,
+                  participantWhatsapp: current.participantWhatsapp,
                 },
               };
             }
@@ -1038,6 +1044,7 @@ export function createCore(deps: CoreDependencies): Core {
               order: formatPublicOrder(updated),
               newlyPaid: true,
               participantEmail: updated.participantEmail,
+              participantWhatsapp: updated.participantWhatsapp,
             },
           };
         });
@@ -1076,9 +1083,55 @@ export function createCore(deps: CoreDependencies): Core {
     }
   }
 
+  /**
+   * Envia confirmação automática por WhatsApp (quando Evolution API estiver configurada)
+   * sem jamais propagar falhas: se falhar, mantém whatsappStatus PENDING para envio manual.
+   */
+  async function notifyReceiptByWhatsapp(
+    order: PublicOrderDetail,
+    participantWhatsapp: string,
+    receiptBaseUrl?: string,
+  ): Promise<void> {
+    if (!whatsappNotifier || !participantWhatsapp) {
+      return;
+    }
+
+    try {
+      const payload = buildWhatsappConfirmation({
+        participantName: order.participantName,
+        participantWhatsapp,
+        campaignTitle: order.campaignTitle,
+        publicCode: order.publicCode,
+        numberLabels: order.numbers.map((item) => item.label),
+        totalCents: order.totalCents,
+        receiptBaseUrl: receiptBaseUrl?.trim() || appUrl,
+      });
+
+      await whatsappNotifier.send({
+        to: `55${participantWhatsapp}`,
+        text: payload.message,
+      });
+
+      const sentAt = clock();
+      await prisma.order.update({
+        where: { publicCode: order.publicCode },
+        data: {
+          whatsappStatus: "SENT",
+          whatsappSentAt: sentAt,
+          updatedAt: sentAt,
+        },
+      });
+    } catch (error) {
+      logger.error(
+        `[whatsapp] Falha ao enviar confirmação automática do Pedido ${order.publicCode}:`,
+        error,
+      );
+    }
+  }
+
   async function confirmAndNotifyOrderPayment(
     locator: { publicCode: string } | { id: string },
-    options?: { confirmedByOrganizerId?: string },
+    options?: { confirmedByOrganizerId?: string; receiptBaseUrl?: string },
   ): Promise<CoreResult<PaymentConfirmation>> {
     const result = await confirmOrderPaymentInDb(locator, options);
     if (!result.ok) {
@@ -1086,6 +1139,11 @@ export function createCore(deps: CoreDependencies): Core {
     }
     if (result.data.newlyPaid) {
       await notifyReceiptByEmail(result.data.order, result.data.participantEmail);
+      await notifyReceiptByWhatsapp(
+        result.data.order,
+        result.data.participantWhatsapp,
+        options?.receiptBaseUrl,
+      );
     }
     return result;
   }
@@ -2735,7 +2793,10 @@ export function createCore(deps: CoreDependencies): Core {
 
       const result = await confirmAndNotifyOrderPayment(
         { id: orderId },
-        { confirmedByOrganizerId: actorResult.data.id },
+        {
+          confirmedByOrganizerId: actorResult.data.id,
+          receiptBaseUrl: options?.receiptBaseUrl,
+        },
       );
       if (!result.ok) {
         return result;

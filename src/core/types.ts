@@ -383,6 +383,10 @@ export interface CoreDependencies {
   environment?: CoreEnvironment;
   /** Adaptador de Notificação por E-mail (Preview Local ou provedor de produção). */
   mailer?: EmailNotifier;
+  /** Adaptador opcional de envio automático por WhatsApp (ex.: Evolution API). */
+  whatsappNotifier?: WhatsappNotifier;
+  /** URL pública base usada em links de Comprovante quando fora de contexto HTTP. */
+  appUrl?: string;
   /** Adaptador de Gateway Pix usado pelas Campanhas em `Pix Automático`. */
   pixGateway?: PixGateway;
   logger?: CoreLogger;
@@ -478,6 +482,15 @@ export interface EmailMessage {
 
 export interface EmailNotifier {
   send(message: EmailMessage): Promise<void>;
+}
+
+export interface WhatsappMessage {
+  to: string;
+  text: string;
+}
+
+export interface WhatsappNotifier {
+  send(message: WhatsappMessage): Promise<void>;
 }
 
 export interface CoreLogger {

@@ -4,6 +4,7 @@
 export { createCore } from "./core";
 export * from "./client";
 export { createLocalPreviewMailer, createResendMailer } from "./adapters/email";
+export { createEvolutionWhatsappNotifier } from "./adapters/whatsapp";
 export {
   createMercadoPagoPixGateway,
   createSimulatedPixGateway,
@@ -17,4 +18,6 @@ export type {
   EmailNotifier,
   PixGateway,
   PixWebhookRequest,
+  WhatsappMessage,
+  WhatsappNotifier,
 } from "./types";
