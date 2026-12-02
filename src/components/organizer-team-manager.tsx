@@ -20,6 +20,13 @@ export function OrganizerTeamManager({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwErrorMessage, setPwErrorMessage] = useState<string | null>(null);
+  const [pwSuccessMessage, setPwSuccessMessage] = useState<string | null>(null);
+  const [pwSubmitting, setPwSubmitting] = useState(false);
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
@@ -58,8 +65,50 @@ export function OrganizerTeamManager({
     }
   }
 
+  async function handlePasswordSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPwErrorMessage(null);
+    setPwSuccessMessage(null);
+
+    if (newPassword !== confirmPassword) {
+      setPwErrorMessage("A confirmação da nova senha não confere.");
+      return;
+    }
+
+    setPwSubmitting(true);
+    try {
+      const response = await fetch("/api/organizador/alterar-senha", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as {
+        changed?: boolean;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok || !payload?.changed) {
+        setPwErrorMessage(
+          payload?.error?.message ?? "Não foi possível alterar sua senha.",
+        );
+        return;
+      }
+
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPwSuccessMessage("Senha alterada com sucesso.");
+    } catch {
+      setPwErrorMessage("Falha de conexão ao alterar sua senha.");
+    } finally {
+      setPwSubmitting(false);
+    }
+  }
+
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
+    <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-5">
       <section className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs lg:col-span-3">
         <h2 className="text-lg font-bold text-[#122620]">
           Organizadores cadastrados ({organizers.length})
@@ -181,6 +230,103 @@ export function OrganizerTeamManager({
           >
             {submitting ? "Cadastrando..." : "Cadastrar Organizador"}
           </button>
+        </form>
+      </section>
+      </div>
+
+      <section className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs">
+        <h2 className="text-lg font-bold text-[#122620]">Alterar minha senha</h2>
+        <p className="mt-1 text-sm text-[#4B5D56]">
+          Atualize sua senha de acesso ao Painel do Organizador (recomendado após o primeiro login).
+        </p>
+
+        <form
+          onSubmit={handlePasswordSubmit}
+          className="mt-5 grid gap-4 md:grid-cols-3 md:items-end"
+        >
+          {pwErrorMessage ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 md:col-span-3"
+            >
+              {pwErrorMessage}
+            </div>
+          ) : null}
+
+          {pwSuccessMessage ? (
+            <div
+              role="status"
+              className="rounded-xl border border-[#BBF7D0] bg-[#E8F5EC] px-4 py-3 text-sm text-[#166534] md:col-span-3"
+            >
+              {pwSuccessMessage}
+            </div>
+          ) : null}
+
+          <div>
+            <label
+              htmlFor="current-organizer-password"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Senha atual
+            </label>
+            <input
+              id="current-organizer-password"
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              placeholder="Digite sua senha atual"
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="new-organizer-password-self"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Nova senha (mínimo 6 caracteres)
+            </label>
+            <input
+              id="new-organizer-password-self"
+              type="password"
+              required
+              minLength={6}
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              placeholder="Nova senha"
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="confirm-organizer-password-self"
+              className="mb-1.5 block text-sm font-medium text-[#122620]"
+            >
+              Confirmar nova senha
+            </label>
+            <input
+              id="confirm-organizer-password-self"
+              type="password"
+              required
+              minLength={6}
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              placeholder="Repita a nova senha"
+              className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <button
+              type="submit"
+              disabled={pwSubmitting}
+              className="inline-flex items-center justify-center rounded-xl border border-[#166534] bg-white px-5 py-2.5 text-sm font-semibold text-[#166534] transition-colors hover:bg-[#E8F5EC] disabled:opacity-60"
+            >
+              {pwSubmitting ? "Salvando nova senha..." : "Atualizar senha"}
+            </button>
+          </div>
         </form>
       </section>
     </div>

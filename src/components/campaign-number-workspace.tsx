@@ -62,6 +62,7 @@ export function CampaignNumberWorkspace({
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
   const [hasHydratedSelection, setHasHydratedSelection] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [customQuantity, setCustomQuantity] = useState("5");
   const [isPicking, setIsPicking] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -190,12 +191,23 @@ export function CampaignNumberWorkspace({
 
   const selectedSet = useMemo(() => new Set(selectedNumbers), [selectedNumbers]);
 
+  const searchDigits = useMemo(() => searchQuery.replace(/\D/g, ""), [searchQuery]);
+
   const filteredNumbers = useMemo(() => {
-    if (filter === "ALL") {
-      return numbers;
-    }
-    return numbers.filter((item) => item.status === filter);
-  }, [filter, numbers]);
+    return numbers.filter((item) => {
+      if (filter !== "ALL" && item.status !== filter) {
+        return false;
+      }
+      if (
+        searchDigits.length > 0 &&
+        !item.label.includes(searchDigits) &&
+        !String(item.number).includes(searchDigits)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [filter, numbers, searchDigits]);
 
   const selectedItems = useMemo(
     () =>
@@ -528,34 +540,58 @@ export function CampaignNumberWorkspace({
         aria-label="Filtros e legenda da grade de Números"
         className="rounded-2xl border border-[#E2E8E2] bg-white p-5 shadow-xs"
       >
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div
-            role="tablist"
-            aria-label="Filtrar Números por status"
-            className="flex flex-wrap gap-2"
-          >
-            {filterOptions.map((option) => {
-              const isSelected = filter === option.key;
-              return (
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <div
+              role="tablist"
+              aria-label="Filtrar Números por status"
+              className="flex flex-wrap gap-2"
+            >
+              {filterOptions.map((option) => {
+                const isSelected = filter === option.key;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setFilter(option.key)}
+                    className={`min-h-10 rounded-xl border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                      isSelected
+                        ? "border-[#122620] bg-[#122620] text-white"
+                        : "border-[#E2E8E2] bg-[#F8F9F6] text-[#4B5D56] hover:bg-[#EDF2EE] hover:text-[#122620]"
+                    }`}
+                  >
+                    {option.label}{" "}
+                    <span className="tabular-nums opacity-80">
+                      ({option.count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="search"
+                inputMode="numeric"
+                maxLength={6}
+                aria-label="Buscar Número na grade"
+                placeholder="Buscar número (ex.: 027)"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                className="min-h-10 w-48 rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm text-[#122620] placeholder:text-[#64748B] focus:border-[#166534] focus:outline-none focus:ring-2 focus:ring-[#166534]/15"
+              />
+              {searchQuery ? (
                 <button
-                  key={option.key}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => setFilter(option.key)}
-                  className={`min-h-10 rounded-xl border px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                    isSelected
-                      ? "border-[#122620] bg-[#122620] text-white"
-                      : "border-[#E2E8E2] bg-[#F8F9F6] text-[#4B5D56] hover:bg-[#EDF2EE] hover:text-[#122620]"
-                  }`}
+                  onClick={() => setSearchQuery("")}
+                  className="min-h-10 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] px-3 py-1.5 text-xs font-medium text-[#4B5D56] hover:bg-[#EDF2EE] hover:text-[#122620]"
                 >
-                  {option.label}{" "}
-                  <span className="tabular-nums opacity-80">
-                    ({option.count})
-                  </span>
+                  Limpar
                 </button>
-              );
-            })}
+              ) : null}
+            </div>
           </div>
 
           <ul
@@ -610,7 +646,23 @@ export function CampaignNumberWorkspace({
         {/* Grade de Números */}
         {filteredNumbers.length === 0 ? (
           <div className="mt-6 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8F9F6] p-8 text-center text-sm text-[#4B5D56]">
-            Nenhum Número encontrado com o filtro selecionado.
+            <p>
+              {searchDigits
+                ? `Nenhum Número correspondente a "${searchDigits}" com o filtro selecionado.`
+                : "Nenhum Número encontrado com o filtro selecionado."}
+            </p>
+            {searchQuery || filter !== "ALL" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setFilter("ALL");
+                }}
+                className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-[#E2E8E2] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#122620] hover:bg-[#EDF2EE]"
+              >
+                Mostrar todos os Números
+              </button>
+            ) : null}
           </div>
         ) : (
           <div

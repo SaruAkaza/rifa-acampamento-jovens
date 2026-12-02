@@ -217,6 +217,11 @@ export interface CreateOrganizerInput {
   password: string;
 }
 
+export interface ChangeOrganizerPasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface CampaignImageInput {
   url: string;
   alt: string;
@@ -513,6 +518,10 @@ export interface Core {
     actorOrganizerId: string,
     input: CreateOrganizerInput,
   ): Promise<CoreResult<OrganizerAccount>>;
+  changeOrganizerPassword(
+    actorOrganizerId: string,
+    input: ChangeOrganizerPasswordInput,
+  ): Promise<CoreResult<{ changed: true }>>;
   listOrganizerCampaigns(
     actorOrganizerId: string,
   ): Promise<CoreResult<OrganizerCampaignSummary[]>>;

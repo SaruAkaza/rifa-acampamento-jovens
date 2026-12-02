@@ -21,6 +21,7 @@ import type {
   CampaignMutationInput,
   CampaignStatus,
   CampaignWinnerResult,
+  ChangeOrganizerPasswordInput,
   Core,
   CoreDependencies,
   CoreError,
@@ -2110,6 +2111,56 @@ export function createCore(deps: CoreDependencies): Core {
         }
         throw error;
       }
+    },
+
+    async changeOrganizerPassword(
+      actorOrganizerId: string,
+      input: ChangeOrganizerPasswordInput,
+    ): Promise<CoreResult<{ changed: true }>> {
+      const normalizedActorId =
+        typeof actorOrganizerId === "string" ? actorOrganizerId.trim() : "";
+      if (!normalizedActorId) {
+        return fail({
+          code: "UNAUTHORIZED",
+          message: "Sessão de Organizador necessária ou expirada.",
+        });
+      }
+
+      const actor = await prisma.organizer.findUnique({
+        where: { id: normalizedActorId },
+        select: { id: true, passwordHash: true },
+      });
+      if (!actor) {
+        return fail({
+          code: "UNAUTHORIZED",
+          message: "Sessão de Organizador necessária ou expirada.",
+        });
+      }
+
+      const currentPassword =
+        typeof input.currentPassword === "string" ? input.currentPassword : "";
+      if (!verifyPassword(currentPassword, actor.passwordHash)) {
+        return fail({
+          code: "INVALID_CREDENTIALS",
+          message: "Senha atual incorreta.",
+        });
+      }
+
+      const newPassword =
+        typeof input.newPassword === "string" ? input.newPassword : "";
+      if (newPassword.trim().length < 6) {
+        return fail({
+          code: "INVALID_PASSWORD",
+          message: "A nova senha deve ter pelo menos 6 caracteres.",
+        });
+      }
+
+      await prisma.organizer.update({
+        where: { id: actor.id },
+        data: { passwordHash: hashPassword(newPassword) },
+      });
+
+      return { ok: true, data: { changed: true } };
     },
 
     async listOrganizerCampaigns(

@@ -15,10 +15,28 @@ const inter = Inter({
   weight: ["400", "500", "600"],
 });
 
+function resolveMetadataBase(): URL {
+  const raw = process.env.APP_URL?.trim();
+  if (raw) {
+    try {
+      return new URL(raw);
+    } catch {
+      // Fall back to localhost when APP_URL is not a valid absolute URL.
+    }
+  }
+  return new URL("http://localhost:3000");
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: "Ação entre Amigos — Campanhas da Igreja",
   description:
     "Escolha seus Números e acompanhe as Campanhas de arrecadação da igreja.",
+  openGraph: {
+    siteName: "Ação entre Amigos",
+    locale: "pt_BR",
+    type: "website",
+  },
 };
 
 export default function RootLayout({

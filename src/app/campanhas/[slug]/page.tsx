@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CampaignGallery } from "@/components/campaign-gallery";
@@ -6,6 +7,50 @@ import { formatCurrencyBrl } from "@/core";
 import { getSeededCore } from "@/lib/core";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(props: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await props.params;
+  const core = await getSeededCore();
+  const campaign = await core.getPublicCampaignBySlug(slug);
+
+  if (!campaign) {
+    return {
+      title: "Campanha não encontrada — Ação entre Amigos",
+    };
+  }
+
+  const title = `${campaign.title} — Ação entre Amigos`;
+  const summary = campaign.subtitle.trim() || campaign.description.trim();
+  const description = `${summary} · ${formatCurrencyBrl(campaign.unitPriceCents)} por Número`;
+  const firstImage = campaign.images[0];
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      locale: "pt_BR",
+      images: firstImage
+        ? [
+            {
+              url: firstImage.url,
+              alt: firstImage.alt || campaign.title,
+            },
+          ]
+        : [],
+    },
+    twitter: {
+      card: firstImage ? "summary_large_image" : "summary",
+      title,
+      description,
+      images: firstImage ? [firstImage.url] : [],
+    },
+  };
+}
 
 export default async function CampaignDetailPage(props: {
   params: Promise<{ slug: string }>;

@@ -559,4 +559,61 @@ describe("Core — Autenticação de Organizador, Equipe e Multi-Campanhas", () 
       expect(blockedByPaid.error.message).toContain("75");
     }
   });
+
+  it("permite ao Organizador autenticado alterar a própria senha validando a senha atual e invalidando a anterior", async () => {
+    const { core } = await setupCoreTest();
+    await core.seedInitialData();
+
+    const unauth = await core.changeOrganizerPassword("nao-existe", {
+      currentPassword: DEFAULT_ORGANIZER.passwordPlain,
+      newPassword: "novaSenha2026",
+    });
+    expect(unauth.ok).toBe(false);
+    if (!unauth.ok) {
+      expect(unauth.error.code).toBe("UNAUTHORIZED");
+    }
+
+    const login = await core.authenticateOrganizer({
+      email: DEFAULT_ORGANIZER.email,
+      password: DEFAULT_ORGANIZER.passwordPlain,
+    });
+    expect(login.ok).toBe(true);
+    if (!login.ok) return;
+
+    const wrongCurrent = await core.changeOrganizerPassword(login.data.id, {
+      currentPassword: "senha-errada",
+      newPassword: "novaSenha2026",
+    });
+    expect(wrongCurrent.ok).toBe(false);
+    if (!wrongCurrent.ok) {
+      expect(wrongCurrent.error.code).toBe("INVALID_CREDENTIALS");
+    }
+
+    const shortNew = await core.changeOrganizerPassword(login.data.id, {
+      currentPassword: DEFAULT_ORGANIZER.passwordPlain,
+      newPassword: "123",
+    });
+    expect(shortNew.ok).toBe(false);
+    if (!shortNew.ok) {
+      expect(shortNew.error.code).toBe("INVALID_PASSWORD");
+    }
+
+    const changed = await core.changeOrganizerPassword(login.data.id, {
+      currentPassword: DEFAULT_ORGANIZER.passwordPlain,
+      newPassword: "novaSenhaForte2026",
+    });
+    expect(changed).toEqual({ ok: true, data: { changed: true } });
+
+    const oldLogin = await core.authenticateOrganizer({
+      email: DEFAULT_ORGANIZER.email,
+      password: DEFAULT_ORGANIZER.passwordPlain,
+    });
+    expect(oldLogin.ok).toBe(false);
+
+    const newLogin = await core.authenticateOrganizer({
+      email: DEFAULT_ORGANIZER.email,
+      password: "novaSenhaForte2026",
+    });
+    expect(newLogin.ok).toBe(true);
+  });
 });
