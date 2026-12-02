@@ -1,20 +1,22 @@
-FROM node:22-alpine AS deps
+FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:22-alpine AS builder
+FROM node:22-bookworm-slim AS builder
 WORKDIR /app
-RUN apk add --no-cache openssl
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 ENV DOCKER_BUILD=1
 ENV DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/acao_entre_amigos"
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN node scripts/prepare-prisma-schema.mjs --postgres && node ./node_modules/prisma/build/index.js generate && npm run build
+RUN node scripts/prepare-prisma-schema.mjs --postgres
+RUN node ./node_modules/prisma/build/index.js generate
+RUN npm run build
 
-FROM node:22-alpine AS runner
+FROM node:22-bookworm-slim AS runner
 WORKDIR /app
-RUN apk add --no-cache openssl
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
