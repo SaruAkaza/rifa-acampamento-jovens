@@ -1,6 +1,7 @@
 import { createHash, randomInt } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { buildPaidNumbersCsv } from "./csv";
+import { buildOrganizerDashboardData } from "./dashboard";
 import {
   reconcileExpiredOrdersAtomically,
   reconcileExpiredOrdersInTx,
@@ -41,6 +42,8 @@ import type {
   OrganizerCampaignOrdersPanel,
   OrganizerCampaignSummary,
   OrganizerCampaignWinner,
+  OrganizerDashboard,
+  OrganizerDashboardFilter,
   OrganizerOrderItem,
   PaidNumbersCsvExport,
   PaymentMethod,
@@ -2597,6 +2600,106 @@ export function createCore(deps: CoreDependencies): Core {
           orders: filteredOrders,
         },
       };
+    },
+
+    async getOrganizerDashboard(
+      actorOrganizerId: string,
+      filter?: OrganizerDashboardFilter,
+    ): Promise<CoreResult<OrganizerDashboard>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      await reconcileExpiredOrdersAtomically(prisma, clock());
+
+      const rawCampaigns = await prisma.campaign.findMany({
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          status: true,
+          goalCents: true,
+          totalNumbers: true,
+        },
+      });
+
+      const normalizedCampaignId = filter?.campaignId?.trim() || null;
+      if (
+        normalizedCampaignId &&
+        !rawCampaigns.some((campaign) => campaign.id === normalizedCampaignId)
+      ) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      const rawOrders = await prisma.order.findMany({
+        where: normalizedCampaignId ? { campaignId: normalizedCampaignId } : undefined,
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          publicCode: true,
+          campaignId: true,
+          participantName: true,
+          participantWhatsapp: true,
+          paymentMethod: true,
+          status: true,
+          cardFeeCents: true,
+          totalCents: true,
+          requestedNumbersJson: true,
+          createdAt: true,
+          paidAt: true,
+          campaign: {
+            select: {
+              slug: true,
+              title: true,
+              totalNumbers: true,
+            },
+          },
+          allocations: {
+            select: { number: true },
+            orderBy: { number: "asc" },
+          },
+        },
+      });
+
+      const dashboard = buildOrganizerDashboardData({
+        allCampaigns: rawCampaigns.map((campaign) => ({
+          id: campaign.id,
+          slug: campaign.slug,
+          title: campaign.title,
+          status: toCampaignStatus(campaign.status),
+          goalCents: campaign.goalCents,
+          totalNumbers: campaign.totalNumbers,
+        })),
+        selectedCampaignId: normalizedCampaignId,
+        orders: rawOrders.map((order) => ({
+          id: order.id,
+          publicCode: order.publicCode,
+          campaignId: order.campaignId,
+          campaignSlug: order.campaign.slug,
+          campaignTitle: order.campaign.title,
+          campaignTotalNumbers: order.campaign.totalNumbers,
+          participantName: order.participantName,
+          participantWhatsapp: order.participantWhatsapp,
+          paymentMethod: toPaymentMethod(order.paymentMethod),
+          status: toOrderStatus(order.status),
+          cardFeeCents: order.cardFeeCents,
+          totalCents: order.totalCents,
+          numbers:
+            order.allocations.length > 0
+              ? normalizeUniqueNumbers(order.allocations.map((item) => item.number))
+              : parseRequestedNumbers(order.requestedNumbersJson, order.allocations),
+          createdAt: order.createdAt,
+          paidAt: order.paidAt,
+        })),
+        search: filter?.search,
+      });
+
+      return { ok: true, data: dashboard };
     },
 
     async confirmOrderPaymentManually(

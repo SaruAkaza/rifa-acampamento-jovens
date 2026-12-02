@@ -4,11 +4,11 @@
 
 **Blocked by:** 07: Pagamento com Cartão via Mercado Pago Checkout Pro
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] O Painel do **Organizador** inclui navegação para a página **Dashboard**, protegida pela autenticação de **Organizador**, com seletor para alternar entre visão geral (*Todas as Campanhas*) e qualquer **Campanha** individual.
-- [ ] Os indicadores exibem total arrecadado confirmado (separando eventuais taxas de cartão repassadas), valor em **Reservas** ativas, progresso percentual da meta financeira (quando definida), ticket médio dos **Pedidos** pagos e taxa de conversão (`Pagos` vs. `Expirados/Cancelados`).
-- [ ] Um gráfico diário responsivo exibe a evolução de arrecadação e quantidade de **Números** confirmados por dia no fuso horário de Brasília.
-- [ ] Um painel de meios de pagamento detalha quantidade de **Pedidos**, valor arrecadado e percentual para `Pix`, `Cartão` e `Dinheiro`.
-- [ ] O **Dashboard** exibe o ranking dos maiores apoiadores (agrupados por **Participante**) e uma lista pesquisável de quem comprou (nome, WhatsApp, **Campanha**, **Números**, método de pagamento, valor pago e data de confirmação).
-- [ ] Testes automatizados validam autorização, reconciliação de **Reservas** expiradas, precisão dos cálculos financeiros/conversão/ranking e filtragem global vs. por **Campanha** através do **Core**.
+- [x] O Painel do **Organizador** inclui navegação para a página **Dashboard**, protegida pela autenticação de **Organizador**, com seletor para alternar entre visão geral (*Todas as Campanhas*) e qualquer **Campanha** individual.
+- [x] Os indicadores exibem total arrecadado confirmado (separando eventuais taxas de cartão repassadas), valor em **Reservas** ativas, progresso percentual da meta financeira (quando definida), ticket médio dos **Pedidos** pagos e taxa de conversão (`Pagos` vs. `Expirados/Cancelados`).
+- [x] Um gráfico diário responsivo exibe a evolução de arrecadação e quantidade de **Números** confirmados por dia no fuso horário de Brasília.
+- [x] Um painel de meios de pagamento detalha quantidade de **Pedidos**, valor arrecadado e percentual para `Pix`, `Cartão` e `Dinheiro`.
+- [x] O **Dashboard** exibe o ranking dos maiores apoiadores (agrupados por **Participante**) e uma lista pesquisável de quem comprou (nome, WhatsApp, **Campanha**, **Números**, método de pagamento, valor pago e data de confirmação).
+- [x] Testes automatizados validam autorização, reconciliação de **Reservas** expiradas, precisão dos cálculos financeiros/conversão/ranking e filtragem global vs. por **Campanha** através do **Core**.

@@ -23,6 +23,12 @@ export default async function ProtectedOrganizerLayout({
               Campanhas
             </Link>
             <Link
+              href="/organizador/dashboard"
+              className="rounded-lg px-3 py-1.5 text-sm font-semibold text-[#166534] hover:bg-white"
+            >
+              Dashboard
+            </Link>
+            <Link
               href="/organizador/campanhas/nova"
               className="rounded-lg px-3 py-1.5 text-sm font-medium text-[#4B5D56] hover:bg-white hover:text-[#122620]"
             >

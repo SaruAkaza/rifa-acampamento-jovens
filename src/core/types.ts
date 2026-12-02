@@ -539,6 +539,97 @@ export interface WhatsappConfirmationResult {
   whatsappMessage: string;
 }
 
+export interface OrganizerDashboardFilter {
+  campaignId?: string | null;
+  search?: string;
+}
+
+export interface OrganizerDashboardCampaignOption {
+  id: string;
+  slug: string;
+  title: string;
+  status: CampaignStatus;
+  goalCents: number | null;
+  totalNumbers: number;
+}
+
+export interface OrganizerDashboardKpis {
+  confirmedGrossCents: number;
+  confirmedNetCents: number;
+  confirmedCardFeeCents: number;
+  pendingReservedCents: number;
+  pendingReservedOrdersCount: number;
+  paidOrdersCount: number;
+  expiredOrdersCount: number;
+  cancelledOrdersCount: number;
+  paidNumbersCount: number;
+  reservedNumbersCount: number;
+  totalNumbersCapacity: number;
+  averageTicketCents: number;
+  conversionRatePercent: number | null;
+  goalCents: number | null;
+  goalProgressPercent: number | null;
+  uniqueSupportersCount: number;
+}
+
+export interface OrganizerDashboardDailyPoint {
+  date: string;
+  label: string;
+  revenueCents: number;
+  netRevenueCents: number;
+  cardFeeCents: number;
+  ordersCount: number;
+  numbersCount: number;
+}
+
+export interface OrganizerDashboardPaymentMethodItem {
+  method: PaymentMethod;
+  ordersCount: number;
+  numbersCount: number;
+  totalCents: number;
+  netCents: number;
+  cardFeeCents: number;
+  sharePercent: number;
+}
+
+export interface OrganizerDashboardSupporterItem {
+  participantWhatsapp: string;
+  participantName: string;
+  ordersCount: number;
+  numbersCount: number;
+  totalPaidCents: number;
+  netPaidCents: number;
+  campaignsCount: number;
+  lastPaidAt: string;
+}
+
+export interface OrganizerDashboardPaidOrderItem {
+  id: string;
+  publicCode: string;
+  campaignId: string;
+  campaignSlug: string;
+  campaignTitle: string;
+  participantName: string;
+  participantWhatsapp: string;
+  paymentMethod: PaymentMethod;
+  numbers: SelectedNumberItem[];
+  quantity: number;
+  subtotalCents: number;
+  cardFeeCents: number;
+  totalCents: number;
+  paidAt: string;
+}
+
+export interface OrganizerDashboard {
+  selectedCampaignId: string | null;
+  campaigns: OrganizerDashboardCampaignOption[];
+  kpis: OrganizerDashboardKpis;
+  dailySeries: OrganizerDashboardDailyPoint[];
+  paymentMethods: OrganizerDashboardPaymentMethodItem[];
+  topSupporters: OrganizerDashboardSupporterItem[];
+  paidOrders: OrganizerDashboardPaidOrderItem[];
+}
+
 export interface Core {
   seedInitialData(): Promise<SeedResult>;
   listActiveCampaigns(): Promise<PublicCampaignSummary[]>;
@@ -586,6 +677,10 @@ export interface Core {
     campaignId: string,
     filter?: OrganizerCampaignOrdersFilter,
   ): Promise<CoreResult<OrganizerCampaignOrdersPanel>>;
+  getOrganizerDashboard(
+    actorOrganizerId: string,
+    filter?: OrganizerDashboardFilter,
+  ): Promise<CoreResult<OrganizerDashboard>>;
   confirmOrderPaymentManually(
     actorOrganizerId: string,
     orderId: string,
