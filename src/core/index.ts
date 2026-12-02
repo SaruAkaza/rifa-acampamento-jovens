@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Matheus Izaias (@SaruAkaza)
+
 export { createCore } from "./core";
 export * from "./client";
 export { createLocalPreviewMailer, createResendMailer } from "./adapters/email";

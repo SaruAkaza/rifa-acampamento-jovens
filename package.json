@@ -1,6 +1,17 @@
 {
   "name": "acao-entre-amigos",
   "version": "0.1.0",
+  "description": "Plataforma web multi-campanhas para gerenciamento de arrecadações e ações entre amigos.",
+  "license": "MIT",
+  "author": {
+    "name": "Matheus Izaias",
+    "url": "https://github.com/SaruAkaza"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SaruAkaza/rifa-acampamento-jovens.git"
+  },
+  "homepage": "https://github.com/SaruAkaza/rifa-acampamento-jovens#readme",
   "private": true,
   "scripts": {
     "dev": "next dev",

@@ -51,17 +51,25 @@ export const DEFAULT_CAMPAIGN = {
  * Popula o banco com o Organizador padrão e a Campanha inicial de forma idempotente.
  */
 export async function seedInitialData(prisma: PrismaClient): Promise<SeedResult> {
+  const organizerName =
+    process.env.INITIAL_ORGANIZER_NAME?.trim() || DEFAULT_ORGANIZER.name;
+  const organizerEmail = (
+    process.env.INITIAL_ORGANIZER_EMAIL?.trim() || DEFAULT_ORGANIZER.email
+  ).toLowerCase();
+  const organizerPassword =
+    process.env.INITIAL_ORGANIZER_PASSWORD?.trim() || DEFAULT_ORGANIZER.passwordPlain;
+
   const existingOrganizer = await prisma.organizer.findUnique({
-    where: { email: DEFAULT_ORGANIZER.email },
+    where: { email: organizerEmail },
   });
 
   let organizerCreated = false;
   if (!existingOrganizer) {
     await prisma.organizer.create({
       data: {
-        name: DEFAULT_ORGANIZER.name,
-        email: DEFAULT_ORGANIZER.email,
-        passwordHash: hashPassword(DEFAULT_ORGANIZER.passwordPlain),
+        name: organizerName,
+        email: organizerEmail,
+        passwordHash: hashPassword(organizerPassword),
       },
     });
     organizerCreated = true;
@@ -105,7 +113,7 @@ export async function seedInitialData(prisma: PrismaClient): Promise<SeedResult>
   return {
     organizerCreated,
     campaignCreated,
-    organizerEmail: DEFAULT_ORGANIZER.email,
+    organizerEmail,
     campaignSlug: DEFAULT_CAMPAIGN.slug,
   };
 }

@@ -1,107 +1,135 @@
-# Ação entre Amigos — Campanhas da Igreja
+# Ação entre Amigos: plataforma de campanhas de arrecadação
 
-Aplicação web multi-campanhas para gerenciar arrecadações da igreja, iniciando pela Campanha **Acampamento de Jovens**.
+Aplicação web multi-campanhas para organizar ações entre amigos e arrecadações comunitárias. O sistema controla reserva atômica de números, geração de cobranças Pix e cartão, conferência de pedidos e apuração auditável de sorteios.
 
-## Como rodar localmente
+## Recursos principais
 
+### Vitrine pública e reserva de números
+- Exibição das campanhas ativas com barra de progresso, galeria de fotos e busca rápida na grade de números.
+- Escolha manual de números na grade ou seleção aleatória pela função Escolha rápida.
+- Reserva atômica por transação no banco de dados, evitando que duas pessoas reservem o mesmo número ao mesmo tempo.
+- Liberação automática de reservas vencidas após o prazo configurado na campanha.
+
+### Pagamentos via Pix, Cartão e Dinheiro
+- Pix Estático com geração de código EMV (BR Code com CRC16), QR Code e baixa manual pelo organizador.
+- Pix Automático via Mercado Pago com confirmação instantânea por webhook validado por assinatura.
+- Pagamento com cartão via Mercado Pago Checkout Pro, com configuração de parcelamento máximo e repasse opcional de taxa por campanha.
+- Registro de pagamentos presenciais em dinheiro com aprovação manual no painel.
+
+### Consulta de comprovante e WhatsApp
+- Consulta de pedidos e números em `/meus-numeros` utilizando o WhatsApp informado na reserva.
+- Página individual do comprovante com código público do pedido, QR Code Pix (quando pendente) e opção de envio por e-mail via Resend.
+- Disparo de confirmação no WhatsApp em um clique pelo painel do organizador, já com resumo dos números e link do comprovante.
+
+### Painel do organizador e dashboard gerencial
+- Gestão de campanhas em rascunho, ativas ou encerradas, com upload local de imagens ou cadastro por URL.
+- Lista de pedidos por campanha com busca, filtros por status e meio de pagamento, confirmação manual, cancelamento de reserva e exclusão permanente com confirmação dupla.
+- Dashboard gerencial (`/organizador/dashboard`) com receita bruta e líquida, taxas de cartão, acompanhamento de meta, série diária, divisão por meio de pagamento e ranking de participantes.
+- Controle de equipe para cadastrar novos organizadores e alterar a própria senha.
+
+### Sorteio e exportação CSV
+- Exportação em CSV com codificação UTF-8 BOM dos números pagos, pronta para abertura no Excel.
+- Sorteio aleatório auditável entre os números pagos ou registro manual do número sorteado (com aviso quando um número não pago é informado).
+
+## Tecnologias utilizadas
+
+- Backend e frontend: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4.
+- Banco de dados: Prisma ORM (SQLite em desenvolvimento e testes; PostgreSQL em produção).
+- Integrações e utilitários: `qrcode` para geração de QR Code Pix, API do Mercado Pago (Pix e Checkout Pro), Resend para e-mails transacionais.
+- Testes: Vitest para regras de negócio, expiração, webhooks, pagamentos e painel gerencial.
+
+## Como executar
+
+### Pré-requisitos
+- Node.js 22 ou superior.
+
+### 1. Instalação das dependências
 ```bash
 npm install
+```
+
+### 2. Configuração das variáveis de ambiente
+Copie o arquivo de exemplo para `.env` e preencha os valores do seu ambiente:
+```bash
+cp .env.example .env
+```
+
+Principais variáveis disponíveis:
+
+| Variável | Uso |
+| :--- | :--- |
+| `DATABASE_URL` | String de conexão do banco (`file:./dev.db` no SQLite local ou URL do PostgreSQL) |
+| `SESSION_SECRET` | Chave longa e aleatória usada para assinar o cookie de sessão do organizador |
+| `APP_URL` | URL pública do site usada nos links de comprovante, webhooks e metadados |
+| `INITIAL_ORGANIZER_NAME` | Nome do organizador criado na inicialização (opcional em desenvolvimento) |
+| `INITIAL_ORGANIZER_EMAIL` | E-mail do organizador inicial criado no primeiro boot |
+| `INITIAL_ORGANIZER_PASSWORD` | Senha do organizador inicial criado no primeiro boot |
+| `RESEND_API_KEY` | Chave opcional do Resend para enviar comprovantes por e-mail em produção |
+| `EMAIL_FROM` | Remetente verificado no Resend |
+| `MERCADO_PAGO_FALLBACK_PAYER_EMAIL` | E-mail padrão enviado ao Mercado Pago quando o participante não informa e-mail |
+
+Para testes locais sem definir `INITIAL_ORGANIZER_EMAIL` e `INITIAL_ORGANIZER_PASSWORD`, o seed usa as credenciais de desenvolvimento configuradas em `src/core/seed.ts` (`organizador@igreja.local` / `acampamento2026`). Em produção, defina suas próprias credenciais antes de subir a aplicação e altere a senha em `/organizador/equipe`.
+
+### 3. Inicialização do banco e do servidor
+```bash
 npm run db:push
 npm run db:seed
 npm run dev
 ```
 
-Acesse:
-- **Vitrine pública:** `http://localhost:3000`
-- **Meus Números (consulta por WhatsApp):** `http://localhost:3000/meus-numeros`
-- **Painel do Organizador:** `http://localhost:3000/organizador`
-
-> **Acesso inicial criado pelo seed:**
-> - **E-mail:** `organizador@igreja.local`
-> - **Senha:** `acampamento2026`
->
-> Altere a senha imediatamente após o primeiro login em **Painel do Organizador → Equipe → Alterar minha senha**.
-
-## Verificação completa
-
-Rode tipos, suíte Vitest e build de produção em um único comando:
-
+Para validar tipos, suíte de testes e build de produção:
 ```bash
 npm run check
 ```
 
-## Variáveis de ambiente
+### 4. Acesso local
+- Vitrine pública: `http://localhost:3000`
+- Meus Números: `http://localhost:3000/meus-numeros`
+- Painel do Organizador: `http://localhost:3000/organizador`
 
-Copie `.env.example` para `.env` e ajuste para seu ambiente:
-
-| Variável | Uso |
-| :--- | :--- |
-| `DATABASE_URL` | String de conexão do banco (`file:./dev.db` no SQLite local ou URL do PostgreSQL/MySQL) |
-| `SESSION_SECRET` | Segredo forte para assinar cookies de sessão do **Organizador** |
-| `APP_URL` | URL pública do site (usada nos links de **Comprovante**, webhooks e prévias Open Graph) |
-| `RESEND_API_KEY` | Chave opcional do Resend (plano gratuito) para enviar e-mail de **Comprovante** em produção |
-| `EMAIL_FROM` | Remetente verificado no Resend (ex.: `Campanhas da Igreja <no-reply@suaigreja.org>`) |
-| `MERCADO_PAGO_FALLBACK_PAYER_EMAIL` | E-mail padrão usado quando o **Participante** não informa e-mail no `Pix Automático` |
-
-## Limpando dados de teste antes do lançamento
-
-Para zerar pedidos e cadastros de teste no SQLite local mantendo uma base limpa:
-
-```bash
-rm prisma/dev.db
-npm run db:push
-npm run db:seed
-```
-
-*(No Windows PowerShell: `Remove-Item prisma\dev.db` seguido de `npm run db:push` e `npm run db:seed`.)*
-
-## Migrando para PostgreSQL ou MySQL
-
-O schema em `prisma/schema.prisma` usa apenas tipos escalares universais e valores monetários em centavos inteiros:
-
-1. Altere `provider = "sqlite"` em `prisma/schema.prisma` para `"postgresql"` (ou `"mysql"`).
-2. Atualize `DATABASE_URL` no `.env` com a string de conexão do seu banco.
-3. Rode `npm run db:generate && npm run db:push && npm run db:seed`.
-
-## Deploy gratuito na Vercel + Neon PostgreSQL
-
-1. Suba o repositório para o **GitHub** (pode ser repositório privado).
-2. Crie um projeto gratuito na **Vercel** importando o repositório.
-3. Na aba **Storage** do projeto na Vercel, adicione um banco **Neon Postgres** (plano gratuito — cria `DATABASE_URL` automaticamente).
-4. Em **Settings → Environment Variables**, configure:
-   - `SESSION_SECRET`: uma frase longa e aleatória.
-   - `APP_URL`: a URL pública do seu projeto na Vercel (ex.: `https://sua-rifa.vercel.app`).
-   - *(Opcional)* `RESEND_API_KEY` e `EMAIL_FROM` se quiser envio de e-mail em produção.
-5. Faça o **Deploy** (a Vercel usa `build:vercel` automaticamente para trocar o Prisma para PostgreSQL e criar as tabelas) e acesse `/organizador` com `organizador@igreja.local` / `acampamento2026` para trocar a senha e editar a **Campanha** real.
-
-> **Nota sobre imagens na Vercel:** como o ambiente serverless não persiste arquivos em disco, use o campo **"Adicionar URL"** com links públicos de imagens (PNG/JPG).
-
-## Deploy no Umbrel / Docker (PostgreSQL próprio + HTTPS)
-
-Ideal quando o servidor já possui domínio HTTPS (ex.: Cloudflare Tunnel apontando para uma porta local):
-
-1. Clone o repositório no servidor e crie o arquivo `.env` a partir do modelo Docker:
-
-```bash
-cp .env.docker.example .env
-```
-
-2. Edite o `.env` definindo `POSTGRES_PASSWORD`, `SESSION_SECRET`, `APP_URL` (ex.: `https://acampamento.cronosai.eu`) e `APP_PORT` (ex.: `3080` para não conflitar com a porta 3000).
-3. Suba o banco PostgreSQL e a aplicação (cria as tabelas automaticamente):
-
+### Deploy com Docker (PostgreSQL)
+1. Copie `.env.docker.example` para `.env` e preencha `POSTGRES_PASSWORD`, `SESSION_SECRET`, `APP_URL`, `INITIAL_ORGANIZER_EMAIL` e `INITIAL_ORGANIZER_PASSWORD`.
+2. Suba os containers de banco e aplicação:
 ```bash
 docker compose up -d --build
 ```
+3. Aponte o proxy reverso ou túnel HTTPS para `http://localhost:<APP_PORT>` (padrão `3080`).
 
-4. Aponte o túnel/proxy HTTPS para `http://localhost:<APP_PORT>` (ex.: `http://localhost:3080`).
-5. Acesse `/organizador` com `organizador@igreja.local` / `acampamento2026`, troque a senha em **Equipe → Alterar minha senha** e configure a chave Pix real.
+### Deploy na Vercel + Neon PostgreSQL
+1. Importe o repositório na Vercel e adicione um banco PostgreSQL (por exemplo, Neon).
+2. Configure nas variáveis de ambiente `DATABASE_URL`, `SESSION_SECRET`, `APP_URL`, `INITIAL_ORGANIZER_EMAIL` e `INITIAL_ORGANIZER_PASSWORD` (e opcionalmente `RESEND_API_KEY` / `EMAIL_FROM`).
+3. O script `build:vercel` ajusta o schema Prisma para PostgreSQL, executa `prisma db push` e gera o build automaticamente. Nesse ambiente, cadastre imagens da campanha por URL pública em vez de upload em disco.
 
-> **Backup rápido do banco no Umbrel:**
->
-> ```bash
-> docker compose exec -T db pg_dump -U postgres acao_entre_amigos > backup.sql
-> ```
->
-> *(Se estiver migrando dados da Vercel/Neon para o Umbrel, exporte do Neon com `pg_dump` e restaure no container `db` antes de divulgar o novo link.)*
+## Estrutura do projeto
 
+```text
+rifa-acampamento-jovens/
+├── prisma/
+│   ├── schema.prisma                # Modelos Organizer, Campaign, Order e NumberAllocation
+│   └── seed.ts                      # Script CLI de inicialização do banco
+├── public/
+│   └── images/                      # Ilustrações padrão da campanha inicial
+├── scripts/
+│   └── prepare-prisma-schema.mjs    # Ajuste automático do provider Prisma (SQLite/PostgreSQL)
+├── src/
+│   ├── app/                         # Páginas públicas, painel /organizador e rotas de API
+│   ├── components/                  # Componentes React de vitrine, checkout, dashboard e editor
+│   ├── core/                        # Regras de negócio, validação, Pix, sorteio, CSV e testes Vitest
+│   └── lib/                         # Sessão assinada por HMAC, helpers HTTP e instância do Core
+├── Dockerfile                       # Build multi-stage para produção com Docker
+├── docker-compose.yml               # Orquestração da aplicação com PostgreSQL 16
+└── README.md
+```
 
+## Perfis de acesso
+
+- Participante: acessa a vitrine pública, escolhe números, realiza o pagamento e consulta pedidos em `/meus-numeros` sem necessidade de login.
+- Organizador: autentica em `/organizador/login` para criar e editar campanhas, gerenciar pedidos, visualizar o dashboard financeiro, exportar relatórios, registrar sorteios e administrar a equipe.
+
+## Autor
+
+Desenvolvido por **Matheus Izaias** ([GitHub @SaruAkaza](https://github.com/SaruAkaza)).
+
+## Licença
+
+Distribuído sob licença MIT. Consulte o arquivo `LICENSE`.

@@ -12,3 +12,4 @@ prisma/*.db-wal
 prisma/*.db-shm
 data/uploads/
 data/email-previews/
+.scratch/

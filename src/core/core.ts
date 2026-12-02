@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Matheus Izaias (@SaruAkaza)
+
 import { createHash, randomInt } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { buildPaidNumbersCsv } from "./csv";

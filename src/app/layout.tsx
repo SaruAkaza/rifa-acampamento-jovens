@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Matheus Izaias (@SaruAkaza)
+
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import Link from "next/link";
@@ -46,7 +49,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className={`${plusJakarta.variable} ${inter.variable}`}>
-      <body className="min-h-screen antialiased">
+      <body className="flex min-h-screen flex-col antialiased">
         <header className="border-b border-[#E2E8E2] bg-white">
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
             <Link
@@ -86,7 +89,23 @@ export default function RootLayout({
             </nav>
           </div>
         </header>
-        {children}
+        <div className="flex-1">{children}</div>
+        <footer className="border-t border-[#E2E8E2] bg-white">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-[#4B5D56] sm:px-6">
+            <span>Ação entre Amigos</span>
+            <span>
+              Desenvolvido por{" "}
+              <a
+                href="https://github.com/SaruAkaza"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-[#122620] hover:text-[#166534] hover:underline"
+              >
+                Matheus Izaias (@SaruAkaza)
+              </a>
+            </span>
+          </div>
+        </footer>
       </body>
     </html>
   );
