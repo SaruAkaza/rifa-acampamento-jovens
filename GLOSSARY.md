@@ -13,7 +13,7 @@ Uma unidade numerada pertencente a uma **Campanha**, com estado persistido (`Dis
 _Avoid_: Cota, Bilhete, Ticket
 
 **Pedido**:
-Uma solicitação feita por um **Participante** para adquirir um ou mais **Números** de uma **Campanha**, registrando método de pagamento (`Pix` ou `Dinheiro`), status de confirmação e controle de envio manual via WhatsApp (`WhatsApp enviado` ou `Pendente`).
+Uma solicitação feita por um **Participante** para adquirir um ou mais **Números** de uma **Campanha**, registrando método de pagamento (`Pix`, `Cartão` ou `Dinheiro`), status de confirmação e controle de envio manual via WhatsApp (`WhatsApp enviado` ou `Pendente`).
 _Avoid_: Compra, Transação
 
 **Modo de Pix**:
