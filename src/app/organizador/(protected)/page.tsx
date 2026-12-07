@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CampaignProgress } from "@/components/campaign-progress";
 import { formatCurrencyBrl, type CampaignStatus } from "@/core/client";
 import { getSeededCore } from "@/lib/core";
+import { isVideoEmbedUrl } from "@/lib/media-embed";
 import { requireAuthenticatedOrganizerPage } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -68,7 +69,7 @@ export default async function OrganizerDashboardPage() {
                 key={campaign.id}
                 className="ticket-card flex flex-col overflow-hidden"
               >
-                {campaign.coverImage ? (
+                {campaign.coverImage && !isVideoEmbedUrl(campaign.coverImage.url) ? (
                   <div className="aspect-[16/9] w-full overflow-hidden border-b border-[#DCE3DC] bg-[#EEF2ED]">
                     <img
                       src={campaign.coverImage.url}

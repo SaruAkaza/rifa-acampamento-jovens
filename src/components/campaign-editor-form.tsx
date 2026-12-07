@@ -11,6 +11,7 @@ import {
   type OrganizerCampaignDetail,
   type PixMode,
 } from "@/core/client";
+import { parseMediaEmbed } from "@/lib/media-embed";
 
 interface CampaignEditorFormProps {
   mode: "create" | "edit";
@@ -622,13 +623,13 @@ export function CampaignEditorForm({
 
           <div className="rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-4 space-y-2.5">
             <span className="block text-sm font-semibold text-[#122620]">
-              Adicionar por URL externa
+              Adicionar por URL externa (foto ou vídeo Instagram / YouTube)
             </span>
             <input
               type="url"
               value={externalImageUrl}
               onChange={(event) => setExternalImageUrl(event.target.value)}
-              placeholder="https://exemplo.org/foto-premio.jpg"
+              placeholder="https://www.instagram.com/reel/... ou URL de imagem"
               className="w-full rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620] outline-none focus:border-[#166534]"
             />
             <div className="flex gap-2">
@@ -636,7 +637,7 @@ export function CampaignEditorForm({
                 type="text"
                 value={externalImageAlt}
                 onChange={(event) => setExternalImageAlt(event.target.value)}
-                placeholder="Descrição da imagem (alt)"
+                placeholder="Descrição da foto ou vídeo"
                 className="flex-1 rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620] outline-none focus:border-[#166534]"
               />
               <button
@@ -652,16 +653,29 @@ export function CampaignEditorForm({
 
         {images.length > 0 ? (
           <ul className="mt-5 space-y-3">
-            {images.map((image, index) => (
+            {images.map((image, index) => {
+              const videoEmbed = parseMediaEmbed(image.url);
+              return (
               <li
                 key={`${image.url}-${index}`}
                 className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-3"
               >
-                <img
-                  src={image.url}
-                  alt={image.alt}
-                  className="h-16 w-24 shrink-0 rounded-lg border border-[#E2E8E2] bg-white object-cover"
-                />
+                {videoEmbed ? (
+                  <div className="flex h-16 w-24 shrink-0 flex-col items-center justify-center rounded-lg border border-[#146C43]/30 bg-[#E6F4EC] text-[#0F5434]">
+                    <span className="text-sm leading-none" aria-hidden="true">
+                      ▶
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-semibold">
+                      {videoEmbed.kind === "instagram" ? "Instagram" : "YouTube"}
+                    </span>
+                  </div>
+                ) : (
+                  <img
+                    src={image.url}
+                    alt={image.alt}
+                    className="h-16 w-24 shrink-0 rounded-lg border border-[#E2E8E2] bg-white object-cover"
+                  />
+                )}
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <p className="truncate text-xs font-medium text-[#4B5D56]">
                     {image.url}
@@ -701,7 +715,8 @@ export function CampaignEditorForm({
                   </button>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         ) : (
           <p className="mt-4 text-xs text-[#4B5D56]">
