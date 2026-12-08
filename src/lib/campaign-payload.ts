@@ -61,6 +61,7 @@ export function parseCampaignMutationBody(raw: unknown): CampaignMutationInput |
     cardMaxInstallments:
       body.cardMaxInstallments === undefined ? 12 : asNumber(body.cardMaxInstallments),
     goalCents: asOptionalPositiveInt(body.goalCents),
+    coverImageUrl: asOptionalString(body.coverImageUrl),
     pixKey: asOptionalString(body.pixKey),
     pixReceiverName: asOptionalString(body.pixReceiverName),
     pixReceiverCity: asOptionalString(body.pixReceiverCity),

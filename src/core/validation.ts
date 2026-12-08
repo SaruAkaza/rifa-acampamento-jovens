@@ -256,6 +256,7 @@ export interface ValidatedCampaignData {
   cardFeeBasisPoints: number;
   cardMaxInstallments: number;
   goalCents: number | null;
+  coverImageUrl: string | null;
   pixKey: string | null;
   pixReceiverName: string | null;
   pixReceiverCity: string | null;
@@ -453,6 +454,23 @@ export function validateCampaignInput(
     validatedImages.push({ url: validUrl, alt });
   }
 
+  let coverImageUrl: string | null = null;
+  const rawCoverImageUrl = normalizeOptionalText(input.coverImageUrl);
+  if (rawCoverImageUrl) {
+    const validCoverUrl = validateCampaignImageUrl(rawCoverImageUrl);
+    if (!validCoverUrl) {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_CAMPAIGN_IMAGE",
+          message:
+            "URL da foto de capa inválida. Envie uma imagem local ou informe um endereço http(s) válido.",
+        },
+      };
+    }
+    coverImageUrl = validCoverUrl;
+  }
+
   const pixKey = normalizeOptionalText(input.pixKey);
   const pixReceiverName = normalizeOptionalText(input.pixReceiverName);
   const pixReceiverCity = normalizeOptionalText(input.pixReceiverCity);
@@ -526,6 +544,7 @@ export function validateCampaignInput(
       cardFeeBasisPoints,
       cardMaxInstallments,
       goalCents,
+      coverImageUrl,
       pixKey,
       pixReceiverName,
       pixReceiverCity,

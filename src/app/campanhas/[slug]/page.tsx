@@ -25,9 +25,13 @@ export async function generateMetadata(props: {
   const title = `${campaign.title} — Ação entre Amigos`;
   const summary = campaign.subtitle.trim() || campaign.description.trim();
   const description = `${summary} (${formatCurrencyBrl(campaign.unitPriceCents)} por número)`;
-  const firstImage =
+  const fallbackGalleryImage =
     campaign.images.find((image) => !isVideoEmbedUrl(image.url)) ??
     campaign.images[0];
+  const ogImageUrl = campaign.coverImageUrl || fallbackGalleryImage?.url || null;
+  const ogImageAlt = campaign.coverImageUrl
+    ? campaign.title
+    : fallbackGalleryImage?.alt || campaign.title;
 
   return {
     title,
@@ -37,20 +41,20 @@ export async function generateMetadata(props: {
       description,
       type: "website",
       locale: "pt_BR",
-      images: firstImage
+      images: ogImageUrl
         ? [
             {
-              url: firstImage.url,
-              alt: firstImage.alt || campaign.title,
+              url: ogImageUrl,
+              alt: ogImageAlt,
             },
           ]
         : [],
     },
     twitter: {
-      card: firstImage ? "summary_large_image" : "summary",
+      card: ogImageUrl ? "summary_large_image" : "summary",
       title,
       description,
-      images: firstImage ? [firstImage.url] : [],
+      images: ogImageUrl ? [ogImageUrl] : [],
     },
   };
 }

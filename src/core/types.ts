@@ -105,6 +105,7 @@ export interface PublicCampaignDetail {
   description: string;
   prizeDescription: string;
   drawRule: string;
+  coverImageUrl: string | null;
   status: CampaignStatus;
   totalNumbers: number;
   unitPriceCents: number;
@@ -266,6 +267,7 @@ export interface OrganizerCampaignDetail {
   description: string;
   prizeDescription: string;
   drawRule: string;
+  coverImageUrl: string | null;
   status: CampaignStatus;
   totalNumbers: number;
   unitPriceCents: number;
@@ -308,6 +310,7 @@ export interface CampaignMutationInput {
   cardFeeBasisPoints?: number;
   cardMaxInstallments?: number;
   goalCents?: number | null;
+  coverImageUrl?: string | null;
   pixKey?: string | null;
   pixReceiverName?: string | null;
   pixReceiverCity?: string | null;

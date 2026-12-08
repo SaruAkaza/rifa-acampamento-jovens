@@ -485,13 +485,29 @@ function formatOrganizerCampaignSummary(
     cardFeeBasisPoints: number;
     cardMaxInstallments: number;
     goalCents: number | null;
+    coverImageUrl: string | null;
     createdAt: Date;
     updatedAt: Date;
     images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
     allocations: Array<{ order: { status: string } }>;
   },
 ): OrganizerCampaignSummary {
-  const firstImage = campaign.images[0] ?? null;
+  const fallbackCover = pickCoverImage(campaign.images);
+  const coverImage = campaign.coverImageUrl
+    ? {
+        id: "cover",
+        url: campaign.coverImageUrl,
+        alt: campaign.title,
+        sortOrder: -1,
+      }
+    : fallbackCover
+      ? {
+          id: fallbackCover.id,
+          url: fallbackCover.url,
+          alt: fallbackCover.alt,
+          sortOrder: fallbackCover.sortOrder,
+        }
+      : null;
   return {
     id: campaign.id,
     slug: campaign.slug,
@@ -508,14 +524,7 @@ function formatOrganizerCampaignSummary(
     cardFeeBasisPoints: campaign.cardFeeBasisPoints,
     cardMaxInstallments: campaign.cardMaxInstallments,
     goalCents: campaign.goalCents,
-    coverImage: firstImage
-      ? {
-          id: firstImage.id,
-          url: firstImage.url,
-          alt: firstImage.alt,
-          sortOrder: firstImage.sortOrder,
-        }
-      : null,
+    coverImage,
     counters: buildCounters(campaign.totalNumbers, campaign.allocations),
     winner: formatOrganizerCampaignWinner(campaign),
     createdAt: campaign.createdAt.toISOString(),
@@ -543,6 +552,7 @@ function formatOrganizerCampaignDetail(
     cardFeeBasisPoints: number;
     cardMaxInstallments: number;
     goalCents: number | null;
+    coverImageUrl: string | null;
     pixKey: string | null;
     pixReceiverName: string | null;
     pixReceiverCity: string | null;
@@ -563,6 +573,7 @@ function formatOrganizerCampaignDetail(
     description: campaign.description,
     prizeDescription: campaign.prizeDescription,
     drawRule: campaign.drawRule,
+    coverImageUrl: campaign.coverImageUrl,
     status: toCampaignStatus(campaign.status),
     totalNumbers: campaign.totalNumbers,
     unitPriceCents: campaign.unitPriceCents,
@@ -628,6 +639,7 @@ function buildCampaignPersistenceData(
     cardFeeBasisPoints: data.cardFeeBasisPoints,
     cardMaxInstallments: data.cardMaxInstallments,
     goalCents: data.goalCents,
+    coverImageUrl: data.coverImageUrl,
     pixKey: data.pixKey,
     pixReceiverName: data.pixReceiverName,
     pixReceiverCity: data.pixReceiverCity,
@@ -1527,7 +1539,22 @@ export function createCore(deps: CoreDependencies): Core {
       });
 
       return campaigns.map((campaign) => {
-        const cover = pickCoverImage(campaign.images);
+        const fallbackCover = pickCoverImage(campaign.images);
+        const coverImage = campaign.coverImageUrl
+          ? {
+              id: "cover",
+              url: campaign.coverImageUrl,
+              alt: campaign.title,
+              sortOrder: -1,
+            }
+          : fallbackCover
+            ? {
+                id: fallbackCover.id,
+                url: fallbackCover.url,
+                alt: fallbackCover.alt,
+                sortOrder: fallbackCover.sortOrder,
+              }
+            : null;
         return {
           id: campaign.id,
           slug: campaign.slug,
@@ -1537,14 +1564,7 @@ export function createCore(deps: CoreDependencies): Core {
           totalNumbers: campaign.totalNumbers,
           unitPriceCents: campaign.unitPriceCents,
           maxNumbersPerOrder: campaign.maxNumbersPerOrder,
-          coverImage: cover
-            ? {
-                id: cover.id,
-                url: cover.url,
-                alt: cover.alt,
-                sortOrder: cover.sortOrder,
-              }
-            : null,
+          coverImage,
           counters: buildCounters(campaign.totalNumbers, campaign.allocations),
           winner: formatPublicCampaignWinner(campaign),
         };
@@ -1616,6 +1636,7 @@ export function createCore(deps: CoreDependencies): Core {
         description: campaign.description,
         prizeDescription: campaign.prizeDescription,
         drawRule: campaign.drawRule,
+        coverImageUrl: campaign.coverImageUrl,
         status: toCampaignStatus(campaign.status),
         totalNumbers: campaign.totalNumbers,
         unitPriceCents: campaign.unitPriceCents,

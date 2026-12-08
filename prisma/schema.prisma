@@ -37,6 +37,7 @@ model Campaign {
   cardFeeBasisPoints           Int                @default(0)
   cardMaxInstallments          Int                @default(12)
   goalCents                    Int?
+  coverImageUrl                String?
   pixKey                       String?
   pixReceiverName              String?
   pixReceiverCity              String?

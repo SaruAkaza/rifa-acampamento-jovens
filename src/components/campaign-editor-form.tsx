@@ -119,6 +119,11 @@ export function CampaignEditorForm({
   const [clearAutomaticPixWebhookSecret, setClearAutomaticPixWebhookSecret] =
     useState(false);
 
+  const [coverImageUrl, setCoverImageUrl] = useState(
+    initialCampaign?.coverImageUrl ?? "",
+  );
+  const [uploadingCover, setUploadingCover] = useState(false);
+
   const [images, setImages] = useState<CampaignImageInput[]>(
     initialCampaign?.images.map((img) => ({ url: img.url, alt: img.alt })) ?? [],
   );
@@ -138,6 +143,44 @@ export function CampaignEditorForm({
     setTitle(nextTitle);
     if (mode === "create" && !slugTouched) {
       setSlug(slugifyText(nextTitle));
+    }
+  }
+
+  async function handleCoverUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+
+    setErrorMessage(null);
+    setUploadingCover(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/organizador/uploads", {
+        method: "POST",
+        body: formData,
+      });
+
+      const payload = (await response.json().catch(() => null)) as {
+        url?: string;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok || !payload?.url) {
+        setErrorMessage(
+          payload?.error?.message ?? "Não foi possível enviar a foto de capa.",
+        );
+        return;
+      }
+
+      setCoverImageUrl(payload.url);
+    } catch {
+      setErrorMessage("Falha de conexão ao enviar a foto de capa.");
+    } finally {
+      setUploadingCover(false);
     }
   }
 
@@ -267,6 +310,7 @@ export function CampaignEditorForm({
           cardMaxInstallments: Number.parseInt(cardMaxInstallments, 10),
           cardFeeBasisPoints: parsePercentToBasisPoints(cardFeePercent),
           goalCents: parsedGoalCents,
+          coverImageUrl: coverImageUrl.trim() || null,
           pixKey: pixKey.trim() || null,
           pixReceiverName: pixReceiverName.trim() || null,
           pixReceiverCity: pixReceiverCity.trim() || null,
@@ -597,6 +641,62 @@ export function CampaignEditorForm({
         <p className="mt-1 text-sm text-[#4B5D56]">
           Envie imagens locais do computador ou adicione URLs externas sem custo.
         </p>
+
+        {/* Foto de capa dedicada (Vitrine e prévia do WhatsApp) */}
+        <div className="mt-5 rounded-xl border border-[#146C43]/25 bg-[#E6F4EC]/40 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span className="block text-sm font-semibold text-[#0F231B]">
+                Foto de capa (Vitrine e prévia do WhatsApp)
+              </span>
+              <p className="mt-0.5 text-xs text-[#4C6057]">
+                Imagem exibida no card da página inicial e quando o link é compartilhado no
+                WhatsApp. Se ficar vazia, usa automaticamente a primeira foto da galeria.
+              </p>
+            </div>
+            {coverImageUrl ? (
+              <button
+                type="button"
+                onClick={() => setCoverImageUrl("")}
+                className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+              >
+                Remover capa
+              </button>
+            ) : null}
+          </div>
+
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+            {coverImageUrl ? (
+              <img
+                src={coverImageUrl}
+                alt="Prévia da foto de capa"
+                className="h-20 w-32 shrink-0 rounded-lg border border-[#DCE3DC] bg-white object-cover"
+              />
+            ) : null}
+            <div className="flex-1 space-y-2">
+              <input
+                id="campaign-cover-upload"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                disabled={uploadingCover}
+                onChange={handleCoverUpload}
+                className="block w-full text-xs text-[#4C6057] file:mr-3 file:rounded-lg file:border-0 file:bg-[#146C43] file:px-3 py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-[#0F5434]"
+              />
+              {uploadingCover ? (
+                <p className="text-xs font-medium text-[#146C43]">
+                  Enviando foto de capa...
+                </p>
+              ) : null}
+              <input
+                type="url"
+                value={coverImageUrl}
+                onChange={(event) => setCoverImageUrl(event.target.value)}
+                placeholder="Ou cole a URL da foto de capa (https://...)"
+                className="w-full rounded-lg border border-[#DCE3DC] bg-white px-3 py-2 text-xs text-[#0F231B] outline-none focus:border-[#146C43]"
+              />
+            </div>
+          </div>
+        </div>
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8F9F6] p-4">
