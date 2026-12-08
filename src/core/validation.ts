@@ -222,6 +222,14 @@ export function validateCampaignImageUrl(raw: string): string | null {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+      if (host === "drive.google.com") {
+        const fileMatch = parsed.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)/);
+        const fileId = fileMatch?.[1] ?? parsed.searchParams.get("id");
+        if (fileId && /^[A-Za-z0-9_-]+$/.test(fileId)) {
+          return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}`;
+        }
+      }
       return trimmed;
     }
     return null;

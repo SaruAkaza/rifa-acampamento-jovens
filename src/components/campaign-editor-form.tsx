@@ -704,7 +704,7 @@ export function CampaignEditorForm({
               htmlFor="campaign-local-upload"
               className="block text-sm font-semibold text-[#122620]"
             >
-              Upload local (PNG, JPG, WebP ou GIF até 5 MB)
+              Upload local (PNG, JPG, WebP ou GIF até 10 MB)
             </label>
             <input
               id="campaign-local-upload"

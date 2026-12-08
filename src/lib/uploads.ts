@@ -4,14 +4,24 @@ import path from "node:path";
 import { slugifyText } from "@/core/client";
 
 const UPLOADS_DIR = path.join(process.cwd(), "data", "uploads");
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const SAFE_FILENAME_REGEX = /^[a-z0-9-]+-[a-f0-9]+\.(png|jpg|webp|gif)$/;
 
 const MIME_TO_EXT: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
+  "image/jpg": "jpg",
   "image/webp": "webp",
   "image/gif": "gif",
+};
+
+const NAME_EXT_TO_EXT: Record<string, string> = {
+  png: "png",
+  jpg: "jpg",
+  jpeg: "jpg",
+  jfif: "jpg",
+  webp: "webp",
+  gif: "gif",
 };
 
 const EXT_TO_MIME: Record<string, string> = {
@@ -47,7 +57,8 @@ export async function saveUploadedCampaignImage(
     );
   }
 
-  const ext = MIME_TO_EXT[file.type];
+  const nameExt = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const ext = MIME_TO_EXT[file.type.toLowerCase()] ?? NAME_EXT_TO_EXT[nameExt];
   if (!ext) {
     throw new UploadValidationError(
       "INVALID_FILE_TYPE",
@@ -59,7 +70,7 @@ export async function saveUploadedCampaignImage(
   if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
     throw new UploadValidationError(
       "INVALID_FILE_SIZE",
-      "A imagem deve ter entre 1 byte e 5 MB.",
+      "A imagem deve ter entre 1 byte e 10 MB.",
       400,
     );
   }
