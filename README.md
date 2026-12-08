@@ -1,4 +1,4 @@
-# Ação entre Amigos: plataforma de campanhas de arrecadação
+# Sorteiaê: plataforma de campanhas e ações entre amigos
 
 Aplicação web multi-campanhas para organizar ações entre amigos e arrecadações comunitárias. O sistema controla reserva atômica de números, geração de cobranças Pix e cartão, conferência de pedidos e apuração auditável de sorteios.
 
@@ -62,6 +62,7 @@ Principais variáveis disponíveis:
 | `DATABASE_URL` | String de conexão do banco (`file:./dev.db` no SQLite local ou URL do PostgreSQL) |
 | `SESSION_SECRET` | Chave longa e aleatória usada para assinar o cookie de sessão do organizador |
 | `APP_URL` | URL pública do site usada nos links de comprovante, webhooks e metadados |
+| `NEXT_PUBLIC_APP_NAME` | Nome exibido na barra do site e nos metadados (padrão: `Sorteiaê`) |
 | `INITIAL_ORGANIZER_NAME` | Nome do organizador criado na inicialização (opcional em desenvolvimento) |
 | `INITIAL_ORGANIZER_EMAIL` | E-mail do organizador inicial criado no primeiro boot |
 | `INITIAL_ORGANIZER_PASSWORD` | Senha do organizador inicial criado no primeiro boot |

@@ -28,6 +28,7 @@ services:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-troque-esta-senha}@db:5432/acao_entre_amigos
       SESSION_SECRET: ${SESSION_SECRET:-troque-por-um-segredo-forte}
       APP_URL: ${APP_URL:-http://localhost:3000}
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Sorteiaê}
       INITIAL_ORGANIZER_NAME: ${INITIAL_ORGANIZER_NAME:-}
       INITIAL_ORGANIZER_EMAIL: ${INITIAL_ORGANIZER_EMAIL:-}
       INITIAL_ORGANIZER_PASSWORD: ${INITIAL_ORGANIZER_PASSWORD:-}

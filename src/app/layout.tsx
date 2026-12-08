@@ -36,13 +36,15 @@ function resolveMetadataBase(): URL {
   return new URL("http://localhost:3000");
 }
 
+const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME?.trim() || "Sorteiaê";
+
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: "Ação entre Amigos — Campanhas da Igreja",
+  title: `${APP_NAME} — Campanhas e Ações entre Amigos`,
   description:
-    "Escolha seus Números e acompanhe as Campanhas de arrecadação da igreja.",
+    "Escolha seus números e acompanhe campanhas de arrecadação e ações entre amigos.",
   openGraph: {
-    siteName: "Ação entre Amigos",
+    siteName: APP_NAME,
     locale: "pt_BR",
     type: "website",
   },
@@ -69,10 +71,10 @@ export default function RootLayout({
                 aria-hidden="true"
                 className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#146C43]/20 bg-[#146C43] font-mono text-xs font-bold tracking-tight text-white shadow-xs transition-colors group-hover:bg-[#0F5434] sm:h-9 sm:w-9"
               >
-                AE
+                {APP_NAME.slice(0, 2).toUpperCase()}
               </span>
               <span className="whitespace-nowrap font-[family-name:var(--font-display)] text-base font-bold tracking-tight text-[#0F231B] transition-colors group-hover:text-[#146C43] sm:text-lg">
-                Ação entre Amigos
+                {APP_NAME}
               </span>
             </Link>
             <nav
@@ -103,7 +105,7 @@ export default function RootLayout({
         <div className="flex-1">{children}</div>
         <footer className="border-t border-[#DCE3DC] bg-white">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-[#4C6057] sm:px-6">
-            <span>Ação entre Amigos</span>
+            <span>{APP_NAME}</span>
             <span>
               Desenvolvido por{" "}
               <a

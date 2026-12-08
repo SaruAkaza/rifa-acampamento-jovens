@@ -16,13 +16,15 @@ export async function generateMetadata(props: {
   const core = await getSeededCore();
   const campaign = await core.getPublicCampaignBySlug(slug);
 
+  const appName = process.env.NEXT_PUBLIC_APP_NAME?.trim() || "Sorteiaê";
+
   if (!campaign) {
     return {
-      title: "Campanha não encontrada — Ação entre Amigos",
+      title: `Campanha não encontrada — ${appName}`,
     };
   }
 
-  const title = `${campaign.title} — Ação entre Amigos`;
+  const title = `${campaign.title} — ${appName}`;
   const summary = campaign.subtitle.trim() || campaign.description.trim();
   const description = `${summary} (${formatCurrencyBrl(campaign.unitPriceCents)} por número)`;
   const fallbackGalleryImage =
