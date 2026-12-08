@@ -5,6 +5,7 @@ import { CampaignGallery } from "@/components/campaign-gallery";
 import { CampaignNumberWorkspace } from "@/components/campaign-number-workspace";
 import { formatCurrencyBrl } from "@/core";
 import { getSeededCore } from "@/lib/core";
+import { isVideoEmbedUrl } from "@/lib/media-embed";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,9 @@ export async function generateMetadata(props: {
   const title = `${campaign.title} — Ação entre Amigos`;
   const summary = campaign.subtitle.trim() || campaign.description.trim();
   const description = `${summary} (${formatCurrencyBrl(campaign.unitPriceCents)} por número)`;
-  const firstImage = campaign.images[0];
+  const firstImage =
+    campaign.images.find((image) => !isVideoEmbedUrl(image.url)) ??
+    campaign.images[0];
 
   return {
     title,
@@ -80,24 +83,47 @@ export default async function CampaignDetailPage(props: {
         </Link>
       </div>
 
-      {/* Cabeçalho da Campanha */}
-      <section className="mb-8 grid gap-7 lg:grid-cols-12">
+      {/* Cabeçalho compacto no mobile: título e valor aparecem antes do vídeo/fotos */}
+      <section className="ticket-card mb-5 p-5 lg:hidden">
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight text-[#0F231B]">
+              {campaign.title}
+            </h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#4C6057]">
+              {campaign.subtitle}
+            </p>
+          </div>
+          <div className="shrink-0 rounded-xl border border-[#146C43]/20 bg-[#E6F4EC] px-4 py-2">
+            <span className="block text-[11px] font-medium text-[#146C43]">
+              Valor por número
+            </span>
+            <span className="font-mono tabular-nums text-lg font-bold text-[#0F5434]">
+              {formatCurrencyBrl(campaign.unitPriceCents)}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Galeria + Card de informações e Prêmio em destaque */}
+      <section className="mb-8 grid gap-6 lg:grid-cols-12 lg:gap-7">
         <div className="lg:col-span-6">
           <CampaignGallery title={campaign.title} images={campaign.images} />
         </div>
 
-        <div className="ticket-card flex flex-col justify-between overflow-hidden p-6 sm:p-7 lg:col-span-6">
+        <div className="ticket-card flex flex-col justify-between overflow-hidden p-5 sm:p-7 lg:col-span-6">
           <div>
-            <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
+            {/* Título + Preço no desktop */}
+            <div className="hidden lg:flex lg:items-start lg:justify-between lg:gap-4">
               <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight text-[#0F231B] sm:text-3xl">
+                <h1 className="text-3xl font-bold tracking-tight text-[#0F231B]">
                   {campaign.title}
                 </h1>
                 <p className="mt-2 text-base leading-relaxed text-[#4C6057]">
                   {campaign.subtitle}
                 </p>
               </div>
-              <div className="shrink-0 rounded-xl border border-[#146C43]/20 bg-[#E6F4EC] px-4 py-2.5 sm:text-right">
+              <div className="shrink-0 rounded-xl border border-[#146C43]/20 bg-[#E6F4EC] px-4 py-2.5 text-right">
                 <span className="block text-xs font-medium text-[#146C43]">
                   Valor por número
                 </span>
@@ -107,20 +133,35 @@ export default async function CampaignDetailPage(props: {
               </div>
             </div>
 
-            <div className="ticket-perforation -mx-6 my-6 sm:-mx-7" aria-hidden="true" />
+            <div
+              className="ticket-perforation -mx-7 my-6 hidden lg:block"
+              aria-hidden="true"
+            />
 
-            <div className="space-y-4 text-sm leading-relaxed text-[#4C6057]">
-              <div>
+            {/* Destaque principal do Prêmio (1º lugar) */}
+            <div className="rounded-2xl border border-[#D97706]/35 bg-[#FFFBEB]/85 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#0F231B]">
+                  Prêmio do sorteio
+                </h2>
+                <span className="inline-flex items-center rounded-full border border-[#D97706]/35 bg-white px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                  1º lugar
+                </span>
+              </div>
+              <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-[#4C3812]">
+                {campaign.prizeDescription}
+              </p>
+            </div>
+
+            {/* Causa e Regra do sorteio separados com respiro */}
+            <div className="mt-5 space-y-4 text-sm leading-relaxed text-[#4C6057]">
+              <div className="border-t border-[#DCE3DC] pt-4">
                 <h2 className="font-semibold text-[#0F231B]">Sobre a causa</h2>
-                <p className="mt-1">{campaign.description}</p>
+                <p className="mt-1.5 whitespace-pre-line">{campaign.description}</p>
               </div>
-              <div>
-                <h2 className="font-semibold text-[#0F231B]">Prêmio</h2>
-                <p className="mt-1">{campaign.prizeDescription}</p>
-              </div>
-              <div>
+              <div className="border-t border-[#DCE3DC] pt-4">
                 <h2 className="font-semibold text-[#0F231B]">Regra do sorteio</h2>
-                <p className="mt-1">{campaign.drawRule}</p>
+                <p className="mt-1.5 whitespace-pre-line">{campaign.drawRule}</p>
               </div>
             </div>
           </div>

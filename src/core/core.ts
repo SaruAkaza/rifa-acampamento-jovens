@@ -277,6 +277,25 @@ function parseWinnerAudit(campaign: CampaignWinnerRecord): CampaignDrawAudit {
   };
 }
 
+function isExternalVideoUrl(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, "");
+    return (
+      host === "youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "youtu.be" ||
+      host === "instagram.com" ||
+      host === "instagr.am"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function pickCoverImage<T extends { url: string }>(images: T[]): T | null {
+  return images.find((image) => !isExternalVideoUrl(image.url)) ?? images[0] ?? null;
+}
+
 function formatPublicCampaignWinner(campaign: {
   totalNumbers: number;
   winnerNumber: number | null;
@@ -1491,7 +1510,6 @@ export function createCore(deps: CoreDependencies): Core {
         include: {
           images: {
             orderBy: { sortOrder: "asc" },
-            take: 1,
           },
           allocations: {
             where: {
@@ -1508,26 +1526,29 @@ export function createCore(deps: CoreDependencies): Core {
         },
       });
 
-      return campaigns.map((campaign) => ({
-        id: campaign.id,
-        slug: campaign.slug,
-        title: campaign.title,
-        subtitle: campaign.subtitle,
-        status: toCampaignStatus(campaign.status),
-        totalNumbers: campaign.totalNumbers,
-        unitPriceCents: campaign.unitPriceCents,
-        maxNumbersPerOrder: campaign.maxNumbersPerOrder,
-        coverImage: campaign.images[0]
-          ? {
-              id: campaign.images[0].id,
-              url: campaign.images[0].url,
-              alt: campaign.images[0].alt,
-              sortOrder: campaign.images[0].sortOrder,
-            }
-          : null,
-        counters: buildCounters(campaign.totalNumbers, campaign.allocations),
-        winner: formatPublicCampaignWinner(campaign),
-      }));
+      return campaigns.map((campaign) => {
+        const cover = pickCoverImage(campaign.images);
+        return {
+          id: campaign.id,
+          slug: campaign.slug,
+          title: campaign.title,
+          subtitle: campaign.subtitle,
+          status: toCampaignStatus(campaign.status),
+          totalNumbers: campaign.totalNumbers,
+          unitPriceCents: campaign.unitPriceCents,
+          maxNumbersPerOrder: campaign.maxNumbersPerOrder,
+          coverImage: cover
+            ? {
+                id: cover.id,
+                url: cover.url,
+                alt: cover.alt,
+                sortOrder: cover.sortOrder,
+              }
+            : null,
+          counters: buildCounters(campaign.totalNumbers, campaign.allocations),
+          winner: formatPublicCampaignWinner(campaign),
+        };
+      });
     },
 
     async getPublicCampaignBySlug(slug: string): Promise<PublicCampaignDetail | null> {

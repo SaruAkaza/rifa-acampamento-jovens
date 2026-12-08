@@ -27,26 +27,29 @@ describe("media-embed", () => {
     });
   });
 
-  it("reconhece links do YouTube (watch, youtu.be e shorts)", () => {
+  it("reconhece links do YouTube (watch, youtu.be e shorts) com autoplay mudo", () => {
+    const expectedEmbed =
+      "https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&mute=1&playsinline=1&rel=0";
+
     expect(
       parseMediaEmbed("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
     ).toEqual({
       kind: "youtube",
-      embedUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+      embedUrl: expectedEmbed,
       originalUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
       label: "Vídeo do YouTube",
     });
 
     expect(parseMediaEmbed("https://youtu.be/dQw4w9WgXcQ")).toEqual({
       kind: "youtube",
-      embedUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+      embedUrl: expectedEmbed,
       originalUrl: "https://youtu.be/dQw4w9WgXcQ",
       label: "Vídeo do YouTube",
     });
 
     expect(parseMediaEmbed("https://www.youtube.com/shorts/dQw4w9WgXcQ")).toEqual({
       kind: "youtube",
-      embedUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+      embedUrl: expectedEmbed,
       originalUrl: "https://www.youtube.com/shorts/dQw4w9WgXcQ",
       label: "Vídeo do YouTube",
     });

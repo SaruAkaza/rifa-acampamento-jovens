@@ -59,7 +59,7 @@ export function parseMediaEmbed(rawUrl: string): MediaEmbed | null {
     if (id && /^[A-Za-z0-9_-]{6,20}$/.test(id)) {
       return {
         kind: "youtube",
-        embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(id)}`,
+        embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&playsinline=1&rel=0`,
         originalUrl: trimmed,
         label: "Vídeo do YouTube",
       };
@@ -73,7 +73,7 @@ export function parseMediaEmbed(rawUrl: string): MediaEmbed | null {
       if (id && /^[A-Za-z0-9_-]{6,20}$/.test(id)) {
         return {
           kind: "youtube",
-          embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(id)}`,
+          embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&playsinline=1&rel=0`,
           originalUrl: trimmed,
           label: "Vídeo do YouTube",
         };
@@ -87,7 +87,7 @@ export function parseMediaEmbed(rawUrl: string): MediaEmbed | null {
     ) {
       return {
         kind: "youtube",
-        embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(segments[1])}`,
+        embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(segments[1])}?autoplay=1&mute=1&playsinline=1&rel=0`,
         originalUrl: trimmed,
         label: "Vídeo do YouTube",
       };
