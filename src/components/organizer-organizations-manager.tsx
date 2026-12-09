@@ -27,10 +27,22 @@ export function OrganizerOrganizationsManager({
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [description, setDescription] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
+  const [primaryColor, setPrimaryColor] = useState("#146C43");
   const [masterOrganizerId, setMasterOrganizerId] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createSuccess, setCreateSuccess] = useState<string | null>(null);
+
+  const [editingOrgId, setEditingOrgId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{
+    name: string;
+    slug: string;
+    description: string;
+    logoUrl: string;
+    primaryColor: string;
+  } | null>(null);
+  const [savingBrand, setSavingBrand] = useState(false);
 
   const [memberDrafts, setMemberDrafts] = useState<
     Record<string, { organizerId: string; role: OrganizationRole }>
@@ -61,6 +73,8 @@ export function OrganizerOrganizationsManager({
           name,
           slug,
           description,
+          logoUrl: logoUrl.trim() || null,
+          primaryColor: primaryColor.trim() || null,
           masterOrganizerId: masterOrganizerId || null,
         }),
       });
@@ -83,6 +97,8 @@ export function OrganizerOrganizationsManager({
       setSlug("");
       setSlugTouched(false);
       setDescription("");
+      setLogoUrl("");
+      setPrimaryColor("#146C43");
       setMasterOrganizerId("");
       setCreateSuccess(`Organização "${created.name}" criada com sucesso.`);
     } catch {
@@ -206,6 +222,77 @@ export function OrganizerOrganizationsManager({
     }
   }
 
+  function openEditBranding(org: OrganizationDetail) {
+    setEditingOrgId(org.id);
+    setEditDraft({
+      name: org.name,
+      slug: org.slug,
+      description: org.description,
+      logoUrl: org.logoUrl ?? "",
+      primaryColor: org.primaryColor ?? "#146C43",
+    });
+  }
+
+  async function handleSaveBranding(orgId: string) {
+    if (!editDraft) return;
+    setSavingBrand(true);
+    setOrgFeedback((prev) => {
+      const copy = { ...prev };
+      delete copy[orgId];
+      return copy;
+    });
+
+    try {
+      const response = await fetch(`/api/organizador/organizacoes/${orgId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editDraft.name,
+          slug: editDraft.slug,
+          description: editDraft.description,
+          logoUrl: editDraft.logoUrl.trim() || null,
+          primaryColor: editDraft.primaryColor.trim() || null,
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        organization?: OrganizationDetail;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok || !payload?.organization) {
+        setOrgFeedback((prev) => ({
+          ...prev,
+          [orgId]: {
+            type: "error",
+            text: payload?.error?.message ?? "Não foi possível salvar a identidade visual.",
+          },
+        }));
+        return;
+      }
+
+      const updated = payload.organization;
+      setOrganizations((prev) =>
+        prev.map((org) => (org.id === orgId ? updated : org)),
+      );
+      setEditingOrgId(null);
+      setEditDraft(null);
+      setOrgFeedback((prev) => ({
+        ...prev,
+        [orgId]: {
+          type: "success",
+          text: "Identidade visual atualizada com sucesso.",
+        },
+      }));
+    } catch {
+      setOrgFeedback((prev) => ({
+        ...prev,
+        [orgId]: { type: "error", text: "Falha de conexão ao salvar identidade." },
+      }));
+    } finally {
+      setSavingBrand(false);
+    }
+  }
+
   function canManageOrg(orgId: string): boolean {
     if (currentOrganizer.isSuperAdmin) return true;
     return currentOrganizer.organizations.some(
@@ -302,6 +389,48 @@ export function OrganizerOrganizationsManager({
 
             <div>
               <label
+                htmlFor="org-logo"
+                className="mb-1.5 block text-sm font-medium text-[#122620]"
+              >
+                URL da Logo (opcional)
+              </label>
+              <input
+                id="org-logo"
+                type="url"
+                value={logoUrl}
+                onChange={(event) => setLogoUrl(event.target.value)}
+                placeholder="https://.../logo.png"
+                className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="org-color"
+                className="mb-1.5 block text-sm font-medium text-[#122620]"
+              >
+                Cor principal (White-Label)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="org-color"
+                  type="color"
+                  value={primaryColor}
+                  onChange={(event) => setPrimaryColor(event.target.value)}
+                  className="h-10 w-12 cursor-pointer rounded-lg border border-[#E2E8E2] bg-white p-1"
+                />
+                <input
+                  type="text"
+                  value={primaryColor}
+                  onChange={(event) => setPrimaryColor(event.target.value)}
+                  placeholder="#146C43"
+                  className="flex-1 rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm font-mono text-[#122620] outline-none focus:border-[#166534]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
                 htmlFor="org-master"
                 className="mb-1.5 block text-sm font-medium text-[#122620]"
               >
@@ -350,28 +479,124 @@ export function OrganizerOrganizationsManager({
               className="rounded-2xl border border-[#E2E8E2] bg-white p-6 shadow-xs"
             >
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8E2] pb-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-lg font-bold text-[#122620]">{org.name}</h3>
-                    <span className="rounded-full border border-[#DCE3DC] bg-[#F4F6F3] px-2.5 py-0.5 text-xs font-medium text-[#4C6057]">
-                      {org.campaignsCount}{" "}
-                      {org.campaignsCount === 1 ? "campanha" : "campanhas"}
-                    </span>
-                  </div>
-                  {org.description ? (
-                    <p className="mt-1 text-sm text-[#4B5D56]">{org.description}</p>
+                <div className="flex items-start gap-3">
+                  {org.logoUrl ? (
+                    <img
+                      src={org.logoUrl}
+                      alt={`Logo ${org.name}`}
+                      className="h-12 w-12 shrink-0 rounded-xl border border-[#E2E8E2] bg-white object-cover"
+                    />
                   ) : null}
-                  <p className="mt-1 text-xs text-[#4B5D56]">
-                    Link público:{" "}
-                    <Link
-                      href={`/org/${org.slug}`}
-                      className="font-semibold text-[#146C43] underline"
-                    >
-                      /org/{org.slug}
-                    </Link>
-                  </p>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg font-bold text-[#122620]">{org.name}</h3>
+                      {org.primaryColor ? (
+                        <span
+                          className="inline-block h-3.5 w-3.5 rounded-full border border-black/15"
+                          style={{ backgroundColor: org.primaryColor }}
+                          title={`Cor principal: ${org.primaryColor}`}
+                        />
+                      ) : null}
+                      <span className="rounded-full border border-[#DCE3DC] bg-[#F4F6F3] px-2.5 py-0.5 text-xs font-medium text-[#4C6057]">
+                        {org.campaignsCount}{" "}
+                        {org.campaignsCount === 1 ? "campanha" : "campanhas"}
+                      </span>
+                    </div>
+                    {org.description ? (
+                      <p className="mt-1 text-sm text-[#4B5D56]">{org.description}</p>
+                    ) : null}
+                    <p className="mt-1 text-xs text-[#4B5D56]">
+                      Link público:{" "}
+                      <Link
+                        href={`/org/${org.slug}`}
+                        className="font-semibold text-[#146C43] underline"
+                      >
+                        /org/{org.slug}
+                      </Link>
+                    </p>
+                  </div>
                 </div>
+
+                {canManage ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      editingOrgId === org.id
+                        ? setEditingOrgId(null)
+                        : openEditBranding(org)
+                    }
+                    className="rounded-lg border border-[#DCE3DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F231B] hover:bg-[#F4F6F3]"
+                  >
+                    {editingOrgId === org.id ? "Fechar edição" : "Identidade visual"}
+                  </button>
+                ) : null}
               </div>
+
+              {editingOrgId === org.id && editDraft ? (
+                <div className="mt-4 rounded-xl border border-[#146C43]/25 bg-[#F8F9F6] p-4 space-y-3">
+                  <p className="text-xs font-bold text-[#122620]">
+                    Personalizar marca da Organização (White-Label)
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      value={editDraft.name}
+                      onChange={(e) =>
+                        setEditDraft({ ...editDraft, name: e.target.value })
+                      }
+                      placeholder="Nome da organização"
+                      className="rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
+                    />
+                    <input
+                      type="text"
+                      value={editDraft.description}
+                      onChange={(e) =>
+                        setEditDraft({ ...editDraft, description: e.target.value })
+                      }
+                      placeholder="Descrição pública"
+                      className="rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
+                    />
+                    <input
+                      type="url"
+                      value={editDraft.logoUrl}
+                      onChange={(e) =>
+                        setEditDraft({ ...editDraft, logoUrl: e.target.value })
+                      }
+                      placeholder="URL da Logo (https://...)"
+                      className="rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
+                    />
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={editDraft.primaryColor}
+                        onChange={(e) =>
+                          setEditDraft({ ...editDraft, primaryColor: e.target.value })
+                        }
+                        className="h-9 w-10 cursor-pointer rounded border border-[#E2E8E2] bg-white p-0.5"
+                      />
+                      <input
+                        type="text"
+                        value={editDraft.primaryColor}
+                        onChange={(e) =>
+                          setEditDraft({ ...editDraft, primaryColor: e.target.value })
+                        }
+                        placeholder="#146C43"
+                        className="flex-1 rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs font-mono text-[#122620]"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={savingBrand}
+                      onClick={() => handleSaveBranding(org.id)}
+                      className="rounded-lg bg-[#146C43] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0F5434] disabled:opacity-50"
+                    >
+                      {savingBrand ? "Salvando..." : "Salvar identidade"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
               <div className="mt-4">
                 <h4 className="text-sm font-semibold text-[#122620]">

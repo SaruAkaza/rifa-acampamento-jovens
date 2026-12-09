@@ -23,6 +23,7 @@ export async function PUT(
       slug?: unknown;
       description?: unknown;
       logoUrl?: unknown;
+      primaryColor?: unknown;
       isActive?: unknown;
     } | null;
 
@@ -36,6 +37,7 @@ export async function PUT(
       slug: typeof body.slug === "string" ? body.slug : "",
       description: typeof body.description === "string" ? body.description : "",
       logoUrl: typeof body.logoUrl === "string" ? body.logoUrl : null,
+      primaryColor: typeof body.primaryColor === "string" ? body.primaryColor : null,
       isActive: typeof body.isActive === "boolean" ? body.isActive : undefined,
     });
 

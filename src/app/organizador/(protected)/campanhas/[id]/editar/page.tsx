@@ -89,6 +89,7 @@ export default async function EditCampaignPage({
                 name: org.name,
                 description: org.description,
                 logoUrl: org.logoUrl,
+                primaryColor: org.primaryColor,
               }))
             : campaign.organization
               ? [campaign.organization]

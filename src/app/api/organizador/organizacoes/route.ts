@@ -37,6 +37,7 @@ export async function POST(request: Request) {
       slug?: unknown;
       description?: unknown;
       logoUrl?: unknown;
+      primaryColor?: unknown;
       isActive?: unknown;
       masterOrganizerId?: unknown;
     } | null;
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
       slug: typeof body.slug === "string" ? body.slug : "",
       description: typeof body.description === "string" ? body.description : "",
       logoUrl: typeof body.logoUrl === "string" ? body.logoUrl : null,
+      primaryColor: typeof body.primaryColor === "string" ? body.primaryColor : null,
       isActive: typeof body.isActive === "boolean" ? body.isActive : true,
       masterOrganizerId:
         typeof body.masterOrganizerId === "string" ? body.masterOrganizerId : null,

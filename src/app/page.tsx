@@ -105,17 +105,27 @@ export default async function HomePage() {
           {organizations.map((org) => (
             <section key={org.id} aria-label={`Campanhas de ${org.name}`}>
               <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-[#DCE3DC]/80 pb-3">
-                <div>
-                  <h2 className="text-xl font-bold text-[#0F231B] sm:text-2xl">
-                    {org.name}
-                  </h2>
-                  {org.description ? (
-                    <p className="mt-1 text-sm text-[#4C6057]">{org.description}</p>
+                <div className="flex items-center gap-3">
+                  {org.logoUrl ? (
+                    <img
+                      src={org.logoUrl}
+                      alt={`Logo ${org.name}`}
+                      className="h-11 w-11 shrink-0 rounded-xl border border-[#DCE3DC] bg-white object-cover"
+                    />
                   ) : null}
+                  <div>
+                    <h2 className="text-xl font-bold text-[#0F231B] sm:text-2xl">
+                      {org.name}
+                    </h2>
+                    {org.description ? (
+                      <p className="mt-1 text-sm text-[#4C6057]">{org.description}</p>
+                    ) : null}
+                  </div>
                 </div>
                 <Link
                   href={`/org/${org.slug}`}
-                  className="text-sm font-semibold text-[#146C43] hover:text-[#0F5434] hover:underline"
+                  className="text-sm font-semibold hover:underline"
+                  style={{ color: org.primaryColor || "#146C43" }}
                 >
                   Ver página da organização →
                 </Link>

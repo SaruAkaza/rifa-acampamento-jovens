@@ -49,6 +49,7 @@ export default async function NewCampaignPage() {
           name: org.name,
           description: org.description,
           logoUrl: org.logoUrl,
+          primaryColor: org.primaryColor,
         }))}
       />
     </main>

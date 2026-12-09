@@ -20,30 +20,45 @@ export default async function PublicOrganizationPage({
     notFound();
   }
 
+  const brandColor = organization.primaryColor || "#146C43";
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
       <div className="mb-6">
         <Link
           href="/"
-          className="text-sm font-semibold text-[#146C43] hover:text-[#0F5434] hover:underline"
+          className="text-sm font-semibold hover:underline"
+          style={{ color: brandColor }}
         >
           ← Ver todas as organizações
         </Link>
       </div>
 
       <section className="mb-10 flex flex-wrap items-end justify-between gap-6 border-b border-[#DCE3DC] pb-8">
-        <div className="max-w-2xl">
-          <span className="inline-flex items-center rounded-full border border-[#146C43]/25 bg-[#E6F4EC] px-3 py-1 text-xs font-semibold text-[#0F5434]">
-            Organização
-          </span>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight text-[#0F231B] sm:text-5xl sm:leading-[1.08]">
-            {organization.name}
-          </h1>
-          {organization.description ? (
-            <p className="mt-3 text-base leading-relaxed text-[#4C6057]">
-              {organization.description}
-            </p>
+        <div className="flex max-w-2xl items-start gap-4">
+          {organization.logoUrl ? (
+            <img
+              src={organization.logoUrl}
+              alt={`Logo ${organization.name}`}
+              className="h-16 w-16 shrink-0 rounded-2xl border border-[#DCE3DC] bg-white object-cover shadow-xs sm:h-20 sm:w-20"
+            />
           ) : null}
+          <div>
+            <span
+              className="inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold text-white"
+              style={{ backgroundColor: brandColor, borderColor: brandColor }}
+            >
+              Organização
+            </span>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-[#0F231B] sm:text-5xl sm:leading-[1.08]">
+              {organization.name}
+            </h1>
+            {organization.description ? (
+              <p className="mt-3 text-base leading-relaxed text-[#4C6057]">
+                {organization.description}
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <Link
@@ -114,7 +129,8 @@ export default async function PublicOrganizationPage({
                 <div className="mt-6 pt-1">
                   <Link
                     href={`/campanhas/${campaign.slug}`}
-                    className="inline-flex w-full items-center justify-center rounded-xl bg-[#146C43] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#146C43]"
+                    className="inline-flex w-full items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: brandColor }}
                   >
                     Escolher números
                   </Link>

@@ -121,6 +121,7 @@ const PUBLIC_ORGANIZATION_SELECT = {
   name: true,
   description: true,
   logoUrl: true,
+  primaryColor: true,
 } as const;
 
 const ORGANIZER_PUBLIC_SELECT = {
@@ -506,6 +507,29 @@ function toCampaignRole(_rawRole: string): CampaignRole {
   return "EDITOR";
 }
 
+function normalizePrimaryColor(raw: unknown): {
+  ok: true;
+  value: string | null;
+} | {
+  ok: false;
+  error: CoreError;
+} {
+  if (typeof raw !== "string" || !raw.trim()) {
+    return { ok: true, value: null };
+  }
+  const trimmed = raw.trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_ORGANIZATION_DATA",
+        message: "Informe uma cor principal válida no formato hexadecimal (#RRGGBB).",
+      },
+    };
+  }
+  return { ok: true, value: trimmed.toUpperCase() };
+}
+
 function formatPublicOrganization(
   org: {
     id: string;
@@ -513,6 +537,7 @@ function formatPublicOrganization(
     name: string;
     description: string;
     logoUrl: string | null;
+    primaryColor?: string | null;
   } | null | undefined,
 ): PublicOrganizationSummary | null {
   if (!org) {
@@ -524,6 +549,7 @@ function formatPublicOrganization(
     name: org.name,
     description: org.description,
     logoUrl: org.logoUrl,
+    primaryColor: org.primaryColor ?? null,
   };
 }
 
@@ -568,6 +594,7 @@ function formatOrganizerCampaignSummary(
       name: string;
       description: string;
       logoUrl: string | null;
+      primaryColor?: string | null;
     } | null;
     slug: string;
     title: string;
@@ -644,6 +671,7 @@ function formatOrganizerCampaignDetail(
       name: string;
       description: string;
       logoUrl: string | null;
+      primaryColor?: string | null;
     } | null;
     slug: string;
     title: string;
@@ -1580,41 +1608,50 @@ export function createCore(deps: CoreDependencies): Core {
     },
   } satisfies Prisma.OrganizationInclude;
 
-  function formatOrganizationDetail(org: {
-    id: string;
-    slug: string;
-    name: string;
-    description: string;
-    logoUrl: string | null;
-    isActive: boolean;
-    createdAt: Date;
-    updatedAt: Date;
-    _count: { campaigns: number; members: number };
-    members: Array<{
+  function formatOrganizationDetail(
+    org: {
       id: string;
-      organizerId: string;
-      role: string;
+      slug: string;
+      name: string;
+      description: string;
+      logoUrl: string | null;
+      primaryColor: string | null;
+      isActive: boolean;
       createdAt: Date;
-      organizer: {
+      updatedAt: Date;
+      _count: { campaigns: number; members: number };
+      members: Array<{
         id: string;
-        name: string;
-        email: string;
-        isSuperAdmin: boolean;
-      };
-    }>;
-  }): OrganizationDetail {
+        organizerId: string;
+        role: string;
+        createdAt: Date;
+        organizer: {
+          id: string;
+          name: string;
+          email: string;
+          isSuperAdmin: boolean;
+        };
+      }>;
+    },
+    hideSuperAdmins = false,
+  ): OrganizationDetail {
+    const visibleMembers = hideSuperAdmins
+      ? org.members.filter((member) => !member.organizer.isSuperAdmin)
+      : org.members;
+
     return {
       id: org.id,
       slug: org.slug,
       name: org.name,
       description: org.description,
       logoUrl: org.logoUrl,
+      primaryColor: org.primaryColor,
       isActive: org.isActive,
       campaignsCount: org._count.campaigns,
-      membersCount: org._count.members,
+      membersCount: visibleMembers.length,
       createdAt: org.createdAt.toISOString(),
       updatedAt: org.updatedAt.toISOString(),
-      members: org.members.map((member) => ({
+      members: visibleMembers.map((member) => ({
         id: member.id,
         organizerId: member.organizerId,
         name: member.organizer.name,
@@ -1959,6 +1996,7 @@ export function createCore(deps: CoreDependencies): Core {
         name: org.name,
         description: org.description,
         logoUrl: org.logoUrl,
+        primaryColor: org.primaryColor,
         campaigns: org.campaigns.map(formatPublicCampaignSummaryRow),
       }));
     },
@@ -2013,6 +2051,7 @@ export function createCore(deps: CoreDependencies): Core {
         name: org.name,
         description: org.description,
         logoUrl: org.logoUrl,
+        primaryColor: org.primaryColor,
         campaigns: org.campaigns.map(formatPublicCampaignSummaryRow),
       };
     },
@@ -2818,17 +2857,24 @@ export function createCore(deps: CoreDependencies): Core {
       const actorOrgIds = actor.organizations.map((m) => m.organizationId);
       const organizers = await prisma.organizer.findMany({
         where: {
-          OR: [
-            { id: actor.id },
-            ...(actorOrgIds.length > 0
-              ? [
-                  {
-                    organizationMemberships: {
-                      some: { organizationId: { in: actorOrgIds } },
-                    },
-                  },
-                ]
-              : []),
+          AND: [
+            {
+              OR: [
+                { id: actor.id },
+                ...(actorOrgIds.length > 0
+                  ? [
+                      {
+                        organizationMemberships: {
+                          some: { organizationId: { in: actorOrgIds } },
+                        },
+                      },
+                    ]
+                  : []),
+              ],
+            },
+            {
+              OR: [{ isSuperAdmin: false }, { id: actor.id }],
+            },
           ],
         },
         orderBy: { createdAt: "asc" },
@@ -2973,7 +3019,9 @@ export function createCore(deps: CoreDependencies): Core {
 
       return {
         ok: true,
-        data: organizations.map(formatOrganizationDetail),
+        data: organizations.map((org) =>
+          formatOrganizationDetail(org, !actor.isSuperAdmin),
+        ),
       };
     },
 
@@ -3000,6 +3048,10 @@ export function createCore(deps: CoreDependencies): Core {
         typeof input.logoUrl === "string" && input.logoUrl.trim()
           ? input.logoUrl.trim()
           : null;
+      const colorResult = normalizePrimaryColor(input.primaryColor);
+      if (!colorResult.ok) {
+        return fail(colorResult.error);
+      }
       const isActive = input.isActive !== false;
       const masterOrganizerId =
         typeof input.masterOrganizerId === "string" && input.masterOrganizerId.trim()
@@ -3039,6 +3091,7 @@ export function createCore(deps: CoreDependencies): Core {
             slug,
             description,
             logoUrl,
+            primaryColor: colorResult.value,
             isActive,
             ...(masterOrganizerId
               ? {
@@ -3056,7 +3109,7 @@ export function createCore(deps: CoreDependencies): Core {
 
         return {
           ok: true,
-          data: formatOrganizationDetail(created),
+          data: formatOrganizationDetail(created, false),
         };
       } catch (error) {
         if (isUniqueConstraintViolation(error)) {
@@ -3109,6 +3162,10 @@ export function createCore(deps: CoreDependencies): Core {
         typeof input.logoUrl === "string" && input.logoUrl.trim()
           ? input.logoUrl.trim()
           : null;
+      const colorResult = normalizePrimaryColor(input.primaryColor);
+      if (!colorResult.ok) {
+        return fail(colorResult.error);
+      }
       const isActive =
         actor.isSuperAdmin && typeof input.isActive === "boolean"
           ? input.isActive
@@ -3135,6 +3192,7 @@ export function createCore(deps: CoreDependencies): Core {
             slug,
             description,
             logoUrl,
+            primaryColor: colorResult.value,
             isActive,
           },
           include: ORGANIZATION_DETAIL_INCLUDE,
@@ -3142,7 +3200,7 @@ export function createCore(deps: CoreDependencies): Core {
 
         return {
           ok: true,
-          data: formatOrganizationDetail(updated),
+          data: formatOrganizationDetail(updated, !actor.isSuperAdmin),
         };
       } catch (error) {
         if (isUniqueConstraintViolation(error)) {
@@ -3330,14 +3388,19 @@ export function createCore(deps: CoreDependencies): Core {
               id: true,
               name: true,
               email: true,
+              isSuperAdmin: true,
             },
           },
         },
       });
 
+      const visibleMembers = actorResult.data.isSuperAdmin
+        ? members
+        : members.filter((member) => !member.organizer.isSuperAdmin);
+
       return {
         ok: true,
-        data: members.map((member) => ({
+        data: visibleMembers.map((member) => ({
           id: member.id,
           organizerId: member.organizerId,
           name: member.organizer.name,

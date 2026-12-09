@@ -17,6 +17,7 @@ export interface PublicOrganizationSummary {
   name: string;
   description: string;
   logoUrl: string | null;
+  primaryColor: string | null;
 }
 
 export interface PublicOrganizationWithCampaigns extends PublicOrganizationSummary {
@@ -46,6 +47,7 @@ export interface OrganizationDetail {
   name: string;
   description: string;
   logoUrl: string | null;
+  primaryColor: string | null;
   isActive: boolean;
   campaignsCount: number;
   membersCount: number;
@@ -59,6 +61,7 @@ export interface OrganizationMutationInput {
   slug: string;
   description?: string | null;
   logoUrl?: string | null;
+  primaryColor?: string | null;
   isActive?: boolean;
   masterOrganizerId?: string | null;
 }
