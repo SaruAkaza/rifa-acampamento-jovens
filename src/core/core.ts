@@ -23,7 +23,9 @@ import type {
   AutomaticPixProvider,
   CampaignCounters,
   CampaignDrawAudit,
+  CampaignMemberItem,
   CampaignMutationInput,
+  CampaignRole,
   CampaignStatus,
   CampaignWinnerResult,
   ChangeOrganizerPasswordInput,
@@ -41,6 +43,10 @@ import type {
   ListOrdersByWhatsappInput,
   NumberStatus,
   OrderStatus,
+  OrganizationDetail,
+  OrganizationMemberItem,
+  OrganizationMutationInput,
+  OrganizationRole,
   OrganizerAccount,
   OrganizerCampaignDetail,
   OrganizerCampaignOrdersFilter,
@@ -61,6 +67,8 @@ import type {
   PublicCampaignSummary,
   PublicCampaignWinner,
   PublicOrderDetail,
+  PublicOrganizationSummary,
+  PublicOrganizationWithCampaigns,
   QuickPickInput,
   QuickPickResult,
   RegisterManualWinnerInput,
@@ -100,14 +108,40 @@ const PUBLIC_ORDER_INCLUDE = {
   },
 } as const;
 
+const PUBLIC_ORGANIZATION_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  description: true,
+  logoUrl: true,
+} as const;
+
 const ORGANIZER_PUBLIC_SELECT = {
   id: true,
   name: true,
   email: true,
+  isSuperAdmin: true,
   createdAt: true,
+  organizationMemberships: {
+    select: {
+      organizationId: true,
+      role: true,
+      organization: {
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+        },
+      },
+    },
+    orderBy: { createdAt: "asc" as const },
+  },
 } as const;
 
 const ORGANIZER_CAMPAIGN_INCLUDE = {
+  organization: {
+    select: PUBLIC_ORGANIZATION_SELECT,
+  },
   images: {
     orderBy: { sortOrder: "asc" },
   },
@@ -454,16 +488,62 @@ function formatOrganizerOrder(
   };
 }
 
+function toOrganizationRole(rawRole: string): OrganizationRole {
+  return rawRole === "ORG_MASTER" ? "ORG_MASTER" : "ORG_VIEWER";
+}
+
+function toCampaignRole(_rawRole: string): CampaignRole {
+  return "EDITOR";
+}
+
+function formatPublicOrganization(
+  org: {
+    id: string;
+    slug: string;
+    name: string;
+    description: string;
+    logoUrl: string | null;
+  } | null | undefined,
+): PublicOrganizationSummary | null {
+  if (!org) {
+    return null;
+  }
+  return {
+    id: org.id,
+    slug: org.slug,
+    name: org.name,
+    description: org.description,
+    logoUrl: org.logoUrl,
+  };
+}
+
 function formatOrganizerAccount(organizer: {
   id: string;
   name: string;
   email: string;
+  isSuperAdmin: boolean;
   createdAt: Date;
+  organizationMemberships?: Array<{
+    organizationId: string;
+    role: string;
+    organization: {
+      id: string;
+      slug: string;
+      name: string;
+    };
+  }>;
 }): OrganizerAccount {
   return {
     id: organizer.id,
     name: organizer.name,
     email: organizer.email,
+    isSuperAdmin: Boolean(organizer.isSuperAdmin),
+    organizations: (organizer.organizationMemberships ?? []).map((membership) => ({
+      organizationId: membership.organizationId,
+      organizationSlug: membership.organization.slug,
+      organizationName: membership.organization.name,
+      role: toOrganizationRole(membership.role),
+    })),
     createdAt: organizer.createdAt.toISOString(),
   };
 }
@@ -471,6 +551,14 @@ function formatOrganizerAccount(organizer: {
 function formatOrganizerCampaignSummary(
   campaign: CampaignWinnerRecord & {
     id: string;
+    organizationId: string | null;
+    organization?: {
+      id: string;
+      slug: string;
+      name: string;
+      description: string;
+      logoUrl: string | null;
+    } | null;
     slug: string;
     title: string;
     subtitle: string;
@@ -491,6 +579,7 @@ function formatOrganizerCampaignSummary(
     images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
     allocations: Array<{ order: { status: string } }>;
   },
+  canEdit = true,
 ): OrganizerCampaignSummary {
   const fallbackCover = pickCoverImage(campaign.images);
   const coverImage = campaign.coverImageUrl
@@ -510,6 +599,9 @@ function formatOrganizerCampaignSummary(
       : null;
   return {
     id: campaign.id,
+    organizationId: campaign.organizationId,
+    organization: formatPublicOrganization(campaign.organization),
+    canEdit,
     slug: campaign.slug,
     title: campaign.title,
     subtitle: campaign.subtitle,
@@ -535,6 +627,14 @@ function formatOrganizerCampaignSummary(
 function formatOrganizerCampaignDetail(
   campaign: CampaignWinnerRecord & {
     id: string;
+    organizationId: string | null;
+    organization?: {
+      id: string;
+      slug: string;
+      name: string;
+      description: string;
+      logoUrl: string | null;
+    } | null;
     slug: string;
     title: string;
     subtitle: string;
@@ -564,9 +664,13 @@ function formatOrganizerCampaignDetail(
     images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
     allocations: Array<{ order: { status: string } }>;
   },
+  canEdit = true,
 ): OrganizerCampaignDetail {
   return {
     id: campaign.id,
+    organizationId: campaign.organizationId,
+    organization: formatPublicOrganization(campaign.organization),
+    canEdit,
     slug: campaign.slug,
     title: campaign.title,
     subtitle: campaign.subtitle,
@@ -1211,7 +1315,12 @@ export function createCore(deps: CoreDependencies): Core {
     const existing = normalizedId
       ? await prisma.order.findUnique({
           where: { id: normalizedId },
-          select: { id: true, status: true },
+          select: {
+            id: true,
+            status: true,
+            campaignId: true,
+            campaign: { select: { organizationId: true } },
+          },
         })
       : null;
 
@@ -1219,6 +1328,17 @@ export function createCore(deps: CoreDependencies): Core {
       return fail({
         code: "ORDER_NOT_FOUND",
         message: "Pedido não encontrado.",
+      });
+    }
+
+    const canEdit = await canActorEditCampaign(actorResult.data, {
+      id: existing.campaignId,
+      organizationId: existing.campaign.organizationId,
+    });
+    if (!canEdit) {
+      return fail({
+        code: "FORBIDDEN",
+        message: "Você não tem permissão para alterar pedidos desta Campanha.",
       });
     }
 
@@ -1274,6 +1394,214 @@ export function createCore(deps: CoreDependencies): Core {
     }
 
     return { ok: true, data: organizer };
+  }
+
+  function isActorOrgMaster(
+    actor: OrganizerAccount,
+    organizationId: string | null | undefined,
+  ): boolean {
+    if (actor.isSuperAdmin) {
+      return true;
+    }
+    if (!organizationId) {
+      return false;
+    }
+    return actor.organizations.some(
+      (membership) =>
+        membership.organizationId === organizationId &&
+        membership.role === "ORG_MASTER",
+    );
+  }
+
+  function isActorOrgMember(
+    actor: OrganizerAccount,
+    organizationId: string | null | undefined,
+  ): boolean {
+    if (actor.isSuperAdmin) {
+      return true;
+    }
+    if (!organizationId) {
+      return false;
+    }
+    return actor.organizations.some(
+      (membership) => membership.organizationId === organizationId,
+    );
+  }
+
+  async function getActorEditableCampaignIds(
+    actor: OrganizerAccount,
+    tx: Prisma.TransactionClient | PrismaClient = prisma,
+  ): Promise<Set<string>> {
+    const memberships = await tx.campaignMember.findMany({
+      where: { organizerId: actor.id },
+      select: { campaignId: true },
+    });
+    return new Set(memberships.map((item) => item.campaignId));
+  }
+
+  async function canActorViewCampaign(
+    actor: OrganizerAccount,
+    campaign: { id: string; organizationId: string | null },
+    tx: Prisma.TransactionClient | PrismaClient = prisma,
+  ): Promise<boolean> {
+    if (actor.isSuperAdmin || isActorOrgMember(actor, campaign.organizationId)) {
+      return true;
+    }
+    const direct = await tx.campaignMember.findUnique({
+      where: {
+        campaignId_organizerId: {
+          campaignId: campaign.id,
+          organizerId: actor.id,
+        },
+      },
+      select: { id: true },
+    });
+    return Boolean(direct);
+  }
+
+  async function canActorEditCampaign(
+    actor: OrganizerAccount,
+    campaign: { id: string; organizationId: string | null },
+    tx: Prisma.TransactionClient | PrismaClient = prisma,
+  ): Promise<boolean> {
+    if (actor.isSuperAdmin || isActorOrgMaster(actor, campaign.organizationId)) {
+      return true;
+    }
+    const direct = await tx.campaignMember.findUnique({
+      where: {
+        campaignId_organizerId: {
+          campaignId: campaign.id,
+          organizerId: actor.id,
+        },
+      },
+      select: { id: true },
+    });
+    return Boolean(direct);
+  }
+
+  function formatPublicCampaignSummaryRow(campaign: {
+    id: string;
+    slug: string;
+    title: string;
+    subtitle: string;
+    status: string;
+    totalNumbers: number;
+    unitPriceCents: number;
+    maxNumbersPerOrder: number;
+    coverImageUrl: string | null;
+    winnerNumber: number | null;
+    winnerParticipantName: string | null;
+    winnerNumberWasPaid: boolean | null;
+    winnerDrawMethod: string | null;
+    winnerDrawnAt: Date | null;
+    organization?: {
+      id: string;
+      slug: string;
+      name: string;
+      description: string;
+      logoUrl: string | null;
+    } | null;
+    images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
+    allocations: Array<{ order: { status: string } }>;
+  }): PublicCampaignSummary {
+    const fallbackCover = pickCoverImage(campaign.images);
+    const coverImage = campaign.coverImageUrl
+      ? {
+          id: "cover",
+          url: campaign.coverImageUrl,
+          alt: campaign.title,
+          sortOrder: -1,
+        }
+      : fallbackCover
+        ? {
+            id: fallbackCover.id,
+            url: fallbackCover.url,
+            alt: fallbackCover.alt,
+            sortOrder: fallbackCover.sortOrder,
+          }
+        : null;
+    return {
+      id: campaign.id,
+      slug: campaign.slug,
+      title: campaign.title,
+      subtitle: campaign.subtitle,
+      status: toCampaignStatus(campaign.status),
+      totalNumbers: campaign.totalNumbers,
+      unitPriceCents: campaign.unitPriceCents,
+      maxNumbersPerOrder: campaign.maxNumbersPerOrder,
+      organization: formatPublicOrganization(campaign.organization),
+      coverImage,
+      counters: buildCounters(campaign.totalNumbers, campaign.allocations),
+      winner: formatPublicCampaignWinner(campaign),
+    };
+  }
+
+  const ORGANIZATION_DETAIL_INCLUDE = {
+    _count: {
+      select: {
+        campaigns: true,
+        members: true,
+      },
+    },
+    members: {
+      orderBy: { createdAt: "asc" as const },
+      include: {
+        organizer: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            isSuperAdmin: true,
+          },
+        },
+      },
+    },
+  } satisfies Prisma.OrganizationInclude;
+
+  function formatOrganizationDetail(org: {
+    id: string;
+    slug: string;
+    name: string;
+    description: string;
+    logoUrl: string | null;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+    _count: { campaigns: number; members: number };
+    members: Array<{
+      id: string;
+      organizerId: string;
+      role: string;
+      createdAt: Date;
+      organizer: {
+        id: string;
+        name: string;
+        email: string;
+        isSuperAdmin: boolean;
+      };
+    }>;
+  }): OrganizationDetail {
+    return {
+      id: org.id,
+      slug: org.slug,
+      name: org.name,
+      description: org.description,
+      logoUrl: org.logoUrl,
+      isActive: org.isActive,
+      campaignsCount: org._count.campaigns,
+      membersCount: org._count.members,
+      createdAt: org.createdAt.toISOString(),
+      updatedAt: org.updatedAt.toISOString(),
+      members: org.members.map((member) => ({
+        id: member.id,
+        organizerId: member.organizerId,
+        name: member.organizer.name,
+        email: member.organizer.email,
+        isSuperAdmin: member.organizer.isSuperAdmin,
+        role: toOrganizationRole(member.role),
+        createdAt: member.createdAt.toISOString(),
+      })),
+    };
   }
 
   async function findActiveCampaignForSelection(slug: string) {
@@ -1517,9 +1845,15 @@ export function createCore(deps: CoreDependencies): Core {
       await reconcileExpiredOrdersAtomically(prisma, clock());
 
       const campaigns = await prisma.campaign.findMany({
-        where: { status: "ACTIVE" },
+        where: {
+          status: "ACTIVE",
+          OR: [{ organizationId: null }, { organization: { isActive: true } }],
+        },
         orderBy: { createdAt: "asc" },
         include: {
+          organization: {
+            select: PUBLIC_ORGANIZATION_SELECT,
+          },
           images: {
             orderBy: { sortOrder: "asc" },
           },
@@ -1538,37 +1872,110 @@ export function createCore(deps: CoreDependencies): Core {
         },
       });
 
-      return campaigns.map((campaign) => {
-        const fallbackCover = pickCoverImage(campaign.images);
-        const coverImage = campaign.coverImageUrl
-          ? {
-              id: "cover",
-              url: campaign.coverImageUrl,
-              alt: campaign.title,
-              sortOrder: -1,
-            }
-          : fallbackCover
-            ? {
-                id: fallbackCover.id,
-                url: fallbackCover.url,
-                alt: fallbackCover.alt,
-                sortOrder: fallbackCover.sortOrder,
-              }
-            : null;
-        return {
-          id: campaign.id,
-          slug: campaign.slug,
-          title: campaign.title,
-          subtitle: campaign.subtitle,
-          status: toCampaignStatus(campaign.status),
-          totalNumbers: campaign.totalNumbers,
-          unitPriceCents: campaign.unitPriceCents,
-          maxNumbersPerOrder: campaign.maxNumbersPerOrder,
-          coverImage,
-          counters: buildCounters(campaign.totalNumbers, campaign.allocations),
-          winner: formatPublicCampaignWinner(campaign),
-        };
+      return campaigns.map(formatPublicCampaignSummaryRow);
+    },
+
+    async listPublicOrganizationsWithCampaigns(): Promise<PublicOrganizationWithCampaigns[]> {
+      await reconcileExpiredOrdersAtomically(prisma, clock());
+
+      const organizations = await prisma.organization.findMany({
+        where: {
+          isActive: true,
+          campaigns: {
+            some: { status: "ACTIVE" },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+        include: {
+          campaigns: {
+            where: { status: "ACTIVE" },
+            orderBy: { createdAt: "asc" },
+            include: {
+              organization: {
+                select: PUBLIC_ORGANIZATION_SELECT,
+              },
+              images: {
+                orderBy: { sortOrder: "asc" },
+              },
+              allocations: {
+                where: {
+                  order: {
+                    status: { in: ["RESERVED", "PAID"] },
+                  },
+                },
+                select: {
+                  order: {
+                    select: { status: true },
+                  },
+                },
+              },
+            },
+          },
+        },
       });
+
+      return organizations.map((org) => ({
+        id: org.id,
+        slug: org.slug,
+        name: org.name,
+        description: org.description,
+        logoUrl: org.logoUrl,
+        campaigns: org.campaigns.map(formatPublicCampaignSummaryRow),
+      }));
+    },
+
+    async getPublicOrganizationBySlug(
+      slug: string,
+    ): Promise<PublicOrganizationWithCampaigns | null> {
+      const normalizedSlug = typeof slug === "string" ? slug.trim().toLowerCase() : "";
+      if (!normalizedSlug) {
+        return null;
+      }
+
+      await reconcileExpiredOrdersAtomically(prisma, clock());
+
+      const org = await prisma.organization.findUnique({
+        where: { slug: normalizedSlug },
+        include: {
+          campaigns: {
+            where: { status: "ACTIVE" },
+            orderBy: { createdAt: "asc" },
+            include: {
+              organization: {
+                select: PUBLIC_ORGANIZATION_SELECT,
+              },
+              images: {
+                orderBy: { sortOrder: "asc" },
+              },
+              allocations: {
+                where: {
+                  order: {
+                    status: { in: ["RESERVED", "PAID"] },
+                  },
+                },
+                select: {
+                  order: {
+                    select: { status: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!org || !org.isActive) {
+        return null;
+      }
+
+      return {
+        id: org.id,
+        slug: org.slug,
+        name: org.name,
+        description: org.description,
+        logoUrl: org.logoUrl,
+        campaigns: org.campaigns.map(formatPublicCampaignSummaryRow),
+      };
     },
 
     async getPublicCampaignBySlug(slug: string): Promise<PublicCampaignDetail | null> {
@@ -1577,6 +1984,9 @@ export function createCore(deps: CoreDependencies): Core {
       const campaign = await prisma.campaign.findUnique({
         where: { slug },
         include: {
+          organization: {
+            select: PUBLIC_ORGANIZATION_SELECT,
+          },
           images: {
             orderBy: { sortOrder: "asc" },
           },
@@ -1647,6 +2057,7 @@ export function createCore(deps: CoreDependencies): Core {
         acceptsCard: campaign.acceptsCard,
         cardFeeBasisPoints: campaign.cardFeeBasisPoints,
         cardMaxInstallments: campaign.cardMaxInstallments,
+        organization: formatPublicOrganization(campaign.organization),
         images: campaign.images.map((img) => ({
           id: img.id,
           url: img.url,
@@ -2243,11 +2654,8 @@ export function createCore(deps: CoreDependencies): Core {
       const organizer = await prisma.organizer.findUnique({
         where: { email },
         select: {
-          id: true,
-          name: true,
-          email: true,
+          ...ORGANIZER_PUBLIC_SELECT,
           passwordHash: true,
-          createdAt: true,
         },
       });
 
@@ -2275,8 +2683,35 @@ export function createCore(deps: CoreDependencies): Core {
       if (!actorResult.ok) {
         return actorResult;
       }
+      const actor = actorResult.data;
 
+      if (actor.isSuperAdmin) {
+        const organizers = await prisma.organizer.findMany({
+          orderBy: { createdAt: "asc" },
+          select: ORGANIZER_PUBLIC_SELECT,
+        });
+        return {
+          ok: true,
+          data: organizers.map(formatOrganizerAccount),
+        };
+      }
+
+      const actorOrgIds = actor.organizations.map((m) => m.organizationId);
       const organizers = await prisma.organizer.findMany({
+        where: {
+          OR: [
+            { id: actor.id },
+            ...(actorOrgIds.length > 0
+              ? [
+                  {
+                    organizationMemberships: {
+                      some: { organizationId: { in: actorOrgIds } },
+                    },
+                  },
+                ]
+              : []),
+          ],
+        },
         orderBy: { createdAt: "asc" },
         select: ORGANIZER_PUBLIC_SELECT,
       });
@@ -2295,6 +2730,54 @@ export function createCore(deps: CoreDependencies): Core {
       if (!actorResult.ok) {
         return actorResult;
       }
+      const actor = actorResult.data;
+
+      const masterOrgs = actor.organizations.filter((m) => m.role === "ORG_MASTER");
+      if (!actor.isSuperAdmin && masterOrgs.length === 0) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Apenas Super-Admin ou Master da organização podem cadastrar organizadores.",
+        });
+      }
+
+      if (input.isSuperAdmin && !actor.isSuperAdmin) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Apenas Super-Admin pode criar outro Super-Admin.",
+        });
+      }
+
+      let targetOrgId = input.organizationId?.trim() || null;
+      if (targetOrgId) {
+        if (!isActorOrgMaster(actor, targetOrgId)) {
+          return fail({
+            code: "FORBIDDEN",
+            message: "Você não tem permissão para adicionar membros nesta organização.",
+          });
+        }
+        const orgExists = await prisma.organization.findUnique({
+          where: { id: targetOrgId },
+          select: { id: true },
+        });
+        if (!orgExists) {
+          return fail({
+            code: "ORGANIZATION_NOT_FOUND",
+            message: "Organização não encontrada.",
+          });
+        }
+      } else if (!actor.isSuperAdmin) {
+        if (masterOrgs.length === 1) {
+          targetOrgId = masterOrgs[0].organizationId;
+        } else {
+          return fail({
+            code: "INVALID_ORGANIZATION_DATA",
+            message: "Selecione a organização à qual o novo organizador será vinculado.",
+          });
+        }
+      }
+
+      const targetRole: OrganizationRole =
+        input.organizationRole === "ORG_MASTER" ? "ORG_MASTER" : "ORG_VIEWER";
 
       const validated = validateCreateOrganizerInput(input);
       if (!validated.ok) {
@@ -2318,6 +2801,17 @@ export function createCore(deps: CoreDependencies): Core {
             name: validated.data.name,
             email: validated.data.email,
             passwordHash: hashPassword(validated.data.password),
+            isSuperAdmin: Boolean(actor.isSuperAdmin && input.isSuperAdmin),
+            ...(targetOrgId
+              ? {
+                  organizationMemberships: {
+                    create: {
+                      organizationId: targetOrgId,
+                      role: targetRole,
+                    },
+                  },
+                }
+              : {}),
           },
           select: ORGANIZER_PUBLIC_SELECT,
         });
@@ -2335,6 +2829,534 @@ export function createCore(deps: CoreDependencies): Core {
         }
         throw error;
       }
+    },
+
+    async listOrganizations(
+      actorOrganizerId: string,
+    ): Promise<CoreResult<OrganizationDetail[]>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+      const actor = actorResult.data;
+
+      const organizations = await prisma.organization.findMany({
+        where: actor.isSuperAdmin
+          ? undefined
+          : {
+              members: {
+                some: { organizerId: actor.id },
+              },
+            },
+        orderBy: { createdAt: "asc" },
+        include: ORGANIZATION_DETAIL_INCLUDE,
+      });
+
+      return {
+        ok: true,
+        data: organizations.map(formatOrganizationDetail),
+      };
+    },
+
+    async createOrganization(
+      actorOrganizerId: string,
+      input: OrganizationMutationInput,
+    ): Promise<CoreResult<OrganizationDetail>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+      if (!actorResult.data.isSuperAdmin) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Apenas o Super-Admin pode criar novas organizações.",
+        });
+      }
+
+      const name = typeof input.name === "string" ? input.name.trim() : "";
+      const slug = typeof input.slug === "string" ? input.slug.trim().toLowerCase() : "";
+      const description =
+        typeof input.description === "string" ? input.description.trim() : "";
+      const logoUrl =
+        typeof input.logoUrl === "string" && input.logoUrl.trim()
+          ? input.logoUrl.trim()
+          : null;
+      const isActive = input.isActive !== false;
+      const masterOrganizerId =
+        typeof input.masterOrganizerId === "string" && input.masterOrganizerId.trim()
+          ? input.masterOrganizerId.trim()
+          : null;
+
+      if (name.length < 2) {
+        return fail({
+          code: "INVALID_ORGANIZATION_DATA",
+          message: "Informe o nome da organização (mínimo 2 caracteres).",
+        });
+      }
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+        return fail({
+          code: "INVALID_ORGANIZATION_SLUG",
+          message: "Informe um slug válido (apenas letras minúsculas, números e hífens).",
+        });
+      }
+
+      if (masterOrganizerId) {
+        const masterExists = await prisma.organizer.findUnique({
+          where: { id: masterOrganizerId },
+          select: { id: true },
+        });
+        if (!masterExists) {
+          return fail({
+            code: "ORGANIZER_NOT_FOUND",
+            message: "Organizador Master informado não foi encontrado.",
+          });
+        }
+      }
+
+      try {
+        const created = await prisma.organization.create({
+          data: {
+            name,
+            slug,
+            description,
+            logoUrl,
+            isActive,
+            ...(masterOrganizerId
+              ? {
+                  members: {
+                    create: {
+                      organizerId: masterOrganizerId,
+                      role: "ORG_MASTER",
+                    },
+                  },
+                }
+              : {}),
+          },
+          include: ORGANIZATION_DETAIL_INCLUDE,
+        });
+
+        return {
+          ok: true,
+          data: formatOrganizationDetail(created),
+        };
+      } catch (error) {
+        if (isUniqueConstraintViolation(error)) {
+          return fail({
+            code: "ORGANIZATION_SLUG_EXISTS",
+            message: "Já existe uma organização com este slug.",
+          });
+        }
+        throw error;
+      }
+    },
+
+    async updateOrganization(
+      actorOrganizerId: string,
+      organizationId: string,
+      input: OrganizationMutationInput,
+    ): Promise<CoreResult<OrganizationDetail>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+      const actor = actorResult.data;
+
+      const normalizedOrgId = typeof organizationId === "string" ? organizationId.trim() : "";
+      const existing = normalizedOrgId
+        ? await prisma.organization.findUnique({
+            where: { id: normalizedOrgId },
+            select: { id: true, isActive: true },
+          })
+        : null;
+      if (!existing) {
+        return fail({
+          code: "ORGANIZATION_NOT_FOUND",
+          message: "Organização não encontrada.",
+        });
+      }
+
+      if (!isActorOrgMaster(actor, existing.id)) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem permissão para editar esta organização.",
+        });
+      }
+
+      const name = typeof input.name === "string" ? input.name.trim() : "";
+      const slug = typeof input.slug === "string" ? input.slug.trim().toLowerCase() : "";
+      const description =
+        typeof input.description === "string" ? input.description.trim() : "";
+      const logoUrl =
+        typeof input.logoUrl === "string" && input.logoUrl.trim()
+          ? input.logoUrl.trim()
+          : null;
+      const isActive =
+        actor.isSuperAdmin && typeof input.isActive === "boolean"
+          ? input.isActive
+          : existing.isActive;
+
+      if (name.length < 2) {
+        return fail({
+          code: "INVALID_ORGANIZATION_DATA",
+          message: "Informe o nome da organização (mínimo 2 caracteres).",
+        });
+      }
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+        return fail({
+          code: "INVALID_ORGANIZATION_SLUG",
+          message: "Informe um slug válido (apenas letras minúsculas, números e hífens).",
+        });
+      }
+
+      try {
+        const updated = await prisma.organization.update({
+          where: { id: existing.id },
+          data: {
+            name,
+            slug,
+            description,
+            logoUrl,
+            isActive,
+          },
+          include: ORGANIZATION_DETAIL_INCLUDE,
+        });
+
+        return {
+          ok: true,
+          data: formatOrganizationDetail(updated),
+        };
+      } catch (error) {
+        if (isUniqueConstraintViolation(error)) {
+          return fail({
+            code: "ORGANIZATION_SLUG_EXISTS",
+            message: "Já existe outra organização com este slug.",
+          });
+        }
+        throw error;
+      }
+    },
+
+    async upsertOrganizationMember(
+      actorOrganizerId: string,
+      organizationId: string,
+      input: { organizerId: string; role: OrganizationRole },
+    ): Promise<CoreResult<OrganizationMemberItem>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+      const actor = actorResult.data;
+
+      const normalizedOrgId = typeof organizationId === "string" ? organizationId.trim() : "";
+      const normalizedTargetId =
+        typeof input.organizerId === "string" ? input.organizerId.trim() : "";
+
+      if (input.role !== "ORG_MASTER" && input.role !== "ORG_VIEWER") {
+        return fail({
+          code: "INVALID_ROLE",
+          message: "Papel na organização inválido. Use ORG_MASTER ou ORG_VIEWER.",
+        });
+      }
+
+      const org = normalizedOrgId
+        ? await prisma.organization.findUnique({
+            where: { id: normalizedOrgId },
+            select: { id: true },
+          })
+        : null;
+      if (!org) {
+        return fail({
+          code: "ORGANIZATION_NOT_FOUND",
+          message: "Organização não encontrada.",
+        });
+      }
+
+      if (!isActorOrgMaster(actor, org.id)) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Apenas Super-Admin ou Master da organização podem gerenciar membros.",
+        });
+      }
+
+      const target = normalizedTargetId
+        ? await prisma.organizer.findUnique({
+            where: { id: normalizedTargetId },
+            select: { id: true },
+          })
+        : null;
+      if (!target) {
+        return fail({
+          code: "ORGANIZER_NOT_FOUND",
+          message: "Organizador não encontrado.",
+        });
+      }
+
+      const member = await prisma.organizationMember.upsert({
+        where: {
+          organizationId_organizerId: {
+            organizationId: org.id,
+            organizerId: target.id,
+          },
+        },
+        update: {
+          role: input.role,
+        },
+        create: {
+          organizationId: org.id,
+          organizerId: target.id,
+          role: input.role,
+        },
+        include: {
+          organizer: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              isSuperAdmin: true,
+            },
+          },
+        },
+      });
+
+      return {
+        ok: true,
+        data: {
+          id: member.id,
+          organizerId: member.organizerId,
+          name: member.organizer.name,
+          email: member.organizer.email,
+          isSuperAdmin: member.organizer.isSuperAdmin,
+          role: toOrganizationRole(member.role),
+          createdAt: member.createdAt.toISOString(),
+        },
+      };
+    },
+
+    async removeOrganizationMember(
+      actorOrganizerId: string,
+      organizationId: string,
+      organizerId: string,
+    ): Promise<CoreResult<{ removed: true }>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+      const actor = actorResult.data;
+
+      const normalizedOrgId = typeof organizationId === "string" ? organizationId.trim() : "";
+      const normalizedTargetId = typeof organizerId === "string" ? organizerId.trim() : "";
+
+      if (!isActorOrgMaster(actor, normalizedOrgId)) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Apenas Super-Admin ou Master da organização podem remover membros.",
+        });
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.organizationMember.deleteMany({
+          where: {
+            organizationId: normalizedOrgId,
+            organizerId: normalizedTargetId,
+          },
+        });
+        await tx.campaignMember.deleteMany({
+          where: {
+            organizerId: normalizedTargetId,
+            campaign: { organizationId: normalizedOrgId },
+          },
+        });
+      });
+
+      return { ok: true, data: { removed: true } };
+    },
+
+    async listCampaignMembers(
+      actorOrganizerId: string,
+      campaignId: string,
+    ): Promise<CoreResult<CampaignMemberItem[]>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+      const campaign = normalizedCampaignId
+        ? await prisma.campaign.findUnique({
+            where: { id: normalizedCampaignId },
+            select: { id: true, organizationId: true },
+          })
+        : null;
+      if (!campaign) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      const canView = await canActorViewCampaign(actorResult.data, campaign);
+      if (!canView) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem acesso a esta Campanha.",
+        });
+      }
+
+      const members = await prisma.campaignMember.findMany({
+        where: { campaignId: campaign.id },
+        orderBy: { createdAt: "asc" },
+        include: {
+          organizer: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
+      });
+
+      return {
+        ok: true,
+        data: members.map((member) => ({
+          id: member.id,
+          organizerId: member.organizerId,
+          name: member.organizer.name,
+          email: member.organizer.email,
+          role: toCampaignRole(member.role),
+          createdAt: member.createdAt.toISOString(),
+        })),
+      };
+    },
+
+    async upsertCampaignMember(
+      actorOrganizerId: string,
+      campaignId: string,
+      input: { organizerId: string; role?: CampaignRole },
+    ): Promise<CoreResult<CampaignMemberItem>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+      const actor = actorResult.data;
+
+      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+      const normalizedTargetId =
+        typeof input.organizerId === "string" ? input.organizerId.trim() : "";
+
+      const campaign = normalizedCampaignId
+        ? await prisma.campaign.findUnique({
+            where: { id: normalizedCampaignId },
+            select: { id: true, organizationId: true },
+          })
+        : null;
+      if (!campaign) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      if (!isActorOrgMaster(actor, campaign.organizationId)) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Apenas Super-Admin ou Master da organização podem delegar edição nesta Campanha.",
+        });
+      }
+
+      const target = normalizedTargetId
+        ? await prisma.organizer.findUnique({
+            where: { id: normalizedTargetId },
+            select: { id: true },
+          })
+        : null;
+      if (!target) {
+        return fail({
+          code: "ORGANIZER_NOT_FOUND",
+          message: "Organizador não encontrado.",
+        });
+      }
+
+      const member = await prisma.campaignMember.upsert({
+        where: {
+          campaignId_organizerId: {
+            campaignId: campaign.id,
+            organizerId: target.id,
+          },
+        },
+        update: {
+          role: "EDITOR",
+        },
+        create: {
+          campaignId: campaign.id,
+          organizerId: target.id,
+          role: "EDITOR",
+        },
+        include: {
+          organizer: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
+      });
+
+      return {
+        ok: true,
+        data: {
+          id: member.id,
+          organizerId: member.organizerId,
+          name: member.organizer.name,
+          email: member.organizer.email,
+          role: toCampaignRole(member.role),
+          createdAt: member.createdAt.toISOString(),
+        },
+      };
+    },
+
+    async removeCampaignMember(
+      actorOrganizerId: string,
+      campaignId: string,
+      organizerId: string,
+    ): Promise<CoreResult<{ removed: true }>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+      const normalizedTargetId = typeof organizerId === "string" ? organizerId.trim() : "";
+
+      const campaign = normalizedCampaignId
+        ? await prisma.campaign.findUnique({
+            where: { id: normalizedCampaignId },
+            select: { id: true, organizationId: true },
+          })
+        : null;
+      if (!campaign) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      if (!isActorOrgMaster(actorResult.data, campaign.organizationId)) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Apenas Super-Admin ou Master da organização podem revogar edição nesta Campanha.",
+        });
+      }
+
+      await prisma.campaignMember.deleteMany({
+        where: {
+          campaignId: campaign.id,
+          organizerId: normalizedTargetId,
+        },
+      });
+
+      return { ok: true, data: { removed: true } };
     },
 
     async changeOrganizerPassword(
@@ -2394,17 +3416,51 @@ export function createCore(deps: CoreDependencies): Core {
       if (!actorResult.ok) {
         return actorResult;
       }
+      const actor = actorResult.data;
 
       await reconcileExpiredOrdersAtomically(prisma, clock());
 
+      if (actor.isSuperAdmin) {
+        const campaigns = await prisma.campaign.findMany({
+          orderBy: { createdAt: "desc" },
+          include: ORGANIZER_CAMPAIGN_INCLUDE,
+        });
+        return {
+          ok: true,
+          data: campaigns.map((campaign) => formatOrganizerCampaignSummary(campaign, true)),
+        };
+      }
+
+      const actorOrgIds = actor.organizations.map((m) => m.organizationId);
+      const editableCampaignIds = await getActorEditableCampaignIds(actor);
+
+      const orFilters: Prisma.CampaignWhereInput[] = [];
+      if (actorOrgIds.length > 0) {
+        orFilters.push({ organizationId: { in: actorOrgIds } });
+      }
+      if (editableCampaignIds.size > 0) {
+        orFilters.push({ id: { in: [...editableCampaignIds] } });
+      }
+
+      if (orFilters.length === 0) {
+        return { ok: true, data: [] };
+      }
+
       const campaigns = await prisma.campaign.findMany({
+        where: { OR: orFilters },
         orderBy: { createdAt: "desc" },
         include: ORGANIZER_CAMPAIGN_INCLUDE,
       });
 
       return {
         ok: true,
-        data: campaigns.map(formatOrganizerCampaignSummary),
+        data: campaigns.map((campaign) =>
+          formatOrganizerCampaignSummary(
+            campaign,
+            isActorOrgMaster(actor, campaign.organizationId) ||
+              editableCampaignIds.has(campaign.id),
+          ),
+        ),
       };
     },
 
@@ -2416,6 +3472,7 @@ export function createCore(deps: CoreDependencies): Core {
       if (!actorResult.ok) {
         return actorResult;
       }
+      const actor = actorResult.data;
 
       await reconcileExpiredOrdersAtomically(prisma, clock());
 
@@ -2431,9 +3488,19 @@ export function createCore(deps: CoreDependencies): Core {
         });
       }
 
+      const canView = await canActorViewCampaign(actor, campaign);
+      if (!canView) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem acesso a esta Campanha.",
+        });
+      }
+
+      const canEdit = await canActorEditCampaign(actor, campaign);
+
       return {
         ok: true,
-        data: formatOrganizerCampaignDetail(campaign),
+        data: formatOrganizerCampaignDetail(campaign, canEdit),
       };
     },
 
@@ -2444,6 +3511,51 @@ export function createCore(deps: CoreDependencies): Core {
       const actorResult = await requireActorOrganizer(actorOrganizerId);
       if (!actorResult.ok) {
         return actorResult;
+      }
+      const actor = actorResult.data;
+
+      let organizationId =
+        typeof input.organizationId === "string" && input.organizationId.trim()
+          ? input.organizationId.trim()
+          : null;
+
+      if (!organizationId) {
+        const masterOrgs = actor.organizations.filter((m) => m.role === "ORG_MASTER");
+        if (masterOrgs.length > 0) {
+          organizationId = masterOrgs[0].organizationId;
+        } else if (actor.isSuperAdmin) {
+          const firstOrg = await prisma.organization.findFirst({
+            orderBy: { createdAt: "asc" },
+            select: { id: true },
+          });
+          organizationId = firstOrg?.id ?? null;
+        }
+      }
+
+      if (!organizationId) {
+        return fail({
+          code: "FORBIDDEN",
+          message:
+            "Apenas Super-Admin ou Master de uma organização podem criar novas Campanhas.",
+        });
+      }
+
+      if (!isActorOrgMaster(actor, organizationId)) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem permissão para criar Campanhas nesta organização.",
+        });
+      }
+
+      const orgExists = await prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { id: true },
+      });
+      if (!orgExists) {
+        return fail({
+          code: "ORGANIZATION_NOT_FOUND",
+          message: "Organização não encontrada.",
+        });
       }
 
       const validated = validateCampaignInput(input);
@@ -2466,6 +3578,7 @@ export function createCore(deps: CoreDependencies): Core {
       try {
         const created = await prisma.campaign.create({
           data: {
+            organizationId,
             ...buildCampaignPersistenceData(data),
             images: {
               create: data.images.map((image, sortOrder) => ({
@@ -2480,7 +3593,7 @@ export function createCore(deps: CoreDependencies): Core {
 
         return {
           ok: true,
-          data: formatOrganizerCampaignDetail(created),
+          data: formatOrganizerCampaignDetail(created, true),
         };
       } catch (error) {
         if (isUniqueConstraintViolation(error)) {
@@ -2502,6 +3615,7 @@ export function createCore(deps: CoreDependencies): Core {
       if (!actorResult.ok) {
         return actorResult;
       }
+      const actor = actorResult.data;
 
       try {
         return await prisma.$transaction(async (tx) => {
@@ -2511,6 +3625,7 @@ export function createCore(deps: CoreDependencies): Core {
             where: { id: campaignId },
             select: {
               id: true,
+              organizationId: true,
               totalNumbers: true,
               automaticPixAccessToken: true,
               automaticPixWebhookSecret: true,
@@ -2522,6 +3637,43 @@ export function createCore(deps: CoreDependencies): Core {
               code: "CAMPAIGN_NOT_FOUND",
               message: "Campanha não encontrada.",
             });
+          }
+
+          const canEdit = await canActorEditCampaign(actor, existing, tx);
+          if (!canEdit) {
+            return fail<OrganizerCampaignDetail>({
+              code: "FORBIDDEN",
+              message: "Você não tem permissão para editar esta Campanha.",
+            });
+          }
+
+          let nextOrganizationId = existing.organizationId;
+          const requestedOrgId =
+            typeof input.organizationId === "string" && input.organizationId.trim()
+              ? input.organizationId.trim()
+              : null;
+          if (requestedOrgId && requestedOrgId !== existing.organizationId) {
+            if (
+              !actor.isSuperAdmin &&
+              (!isActorOrgMaster(actor, existing.organizationId) ||
+                !isActorOrgMaster(actor, requestedOrgId))
+            ) {
+              return fail<OrganizerCampaignDetail>({
+                code: "FORBIDDEN",
+                message: "Você não tem permissão para transferir esta Campanha para outra organização.",
+              });
+            }
+            const targetOrg = await tx.organization.findUnique({
+              where: { id: requestedOrgId },
+              select: { id: true },
+            });
+            if (!targetOrg) {
+              return fail<OrganizerCampaignDetail>({
+                code: "ORGANIZATION_NOT_FOUND",
+                message: "Organização de destino não encontrada.",
+              });
+            }
+            nextOrganizationId = targetOrg.id;
           }
 
           const validated = validateCampaignInput(input, {
@@ -2568,6 +3720,7 @@ export function createCore(deps: CoreDependencies): Core {
           const updated = await tx.campaign.update({
             where: { id: campaignId },
             data: {
+              organizationId: nextOrganizationId,
               ...buildCampaignPersistenceData(data, {
                 automaticPixAccessToken: existing.automaticPixAccessToken,
                 automaticPixWebhookSecret: existing.automaticPixWebhookSecret,
@@ -2586,7 +3739,7 @@ export function createCore(deps: CoreDependencies): Core {
 
           return {
             ok: true as const,
-            data: formatOrganizerCampaignDetail(updated),
+            data: formatOrganizerCampaignDetail(updated, true),
           };
         });
       } catch (error) {
@@ -2608,6 +3761,7 @@ export function createCore(deps: CoreDependencies): Core {
       if (!actorResult.ok) {
         return actorResult;
       }
+      const actor = actorResult.data;
 
       const normalizedId = typeof campaignId === "string" ? campaignId.trim() : "";
 
@@ -2617,6 +3771,7 @@ export function createCore(deps: CoreDependencies): Core {
               where: { id: normalizedId },
               select: {
                 id: true,
+                organizationId: true,
                 slug: true,
                 title: true,
                 _count: {
@@ -2630,6 +3785,13 @@ export function createCore(deps: CoreDependencies): Core {
           return fail<DeleteCampaignResult>({
             code: "CAMPAIGN_NOT_FOUND",
             message: "Campanha não encontrada.",
+          });
+        }
+
+        if (!isActorOrgMaster(actor, existing.organizationId)) {
+          return fail<DeleteCampaignResult>({
+            code: "FORBIDDEN",
+            message: "Apenas Super-Admin ou Master da organização podem excluir Campanhas.",
           });
         }
 
@@ -2658,6 +3820,7 @@ export function createCore(deps: CoreDependencies): Core {
       if (!actorResult.ok) {
         return actorResult;
       }
+      const actor = actorResult.data;
 
       await reconcileExpiredOrdersAtomically(prisma, clock());
 
@@ -2672,6 +3835,15 @@ export function createCore(deps: CoreDependencies): Core {
           message: "Campanha não encontrada.",
         });
       }
+
+      const canView = await canActorViewCampaign(actor, campaign);
+      if (!canView) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem acesso aos pedidos desta Campanha.",
+        });
+      }
+      const canEdit = await canActorEditCampaign(actor, campaign);
 
       const rawOrders = await prisma.order.findMany({
         where: { campaignId: campaign.id },
@@ -2698,7 +3870,7 @@ export function createCore(deps: CoreDependencies): Core {
         }
       }
 
-      const summary = formatOrganizerCampaignSummary(campaign);
+      const summary = formatOrganizerCampaignSummary(campaign, canEdit);
       const indicators: OrganizerCampaignOrdersIndicators = {
         confirmedRevenueCents,
         pendingReservedCents,
@@ -2729,10 +3901,26 @@ export function createCore(deps: CoreDependencies): Core {
       if (!actorResult.ok) {
         return actorResult;
       }
+      const actor = actorResult.data;
 
       await reconcileExpiredOrdersAtomically(prisma, clock());
 
+      let campaignWhere: Prisma.CampaignWhereInput | undefined;
+      if (!actor.isSuperAdmin) {
+        const actorOrgIds = actor.organizations.map((m) => m.organizationId);
+        const editableCampaignIds = await getActorEditableCampaignIds(actor);
+        const orFilters: Prisma.CampaignWhereInput[] = [];
+        if (actorOrgIds.length > 0) {
+          orFilters.push({ organizationId: { in: actorOrgIds } });
+        }
+        if (editableCampaignIds.size > 0) {
+          orFilters.push({ id: { in: [...editableCampaignIds] } });
+        }
+        campaignWhere = orFilters.length > 0 ? { OR: orFilters } : { id: { in: [] } };
+      }
+
       const rawCampaigns = await prisma.campaign.findMany({
+        where: campaignWhere,
         orderBy: { createdAt: "desc" },
         select: {
           id: true,
@@ -2755,35 +3943,41 @@ export function createCore(deps: CoreDependencies): Core {
         });
       }
 
-      const rawOrders = await prisma.order.findMany({
-        where: normalizedCampaignId ? { campaignId: normalizedCampaignId } : undefined,
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          publicCode: true,
-          campaignId: true,
-          participantName: true,
-          participantWhatsapp: true,
-          paymentMethod: true,
-          status: true,
-          cardFeeCents: true,
-          totalCents: true,
-          requestedNumbersJson: true,
-          createdAt: true,
-          paidAt: true,
-          campaign: {
-            select: {
-              slug: true,
-              title: true,
-              totalNumbers: true,
-            },
-          },
-          allocations: {
-            select: { number: true },
-            orderBy: { number: "asc" },
-          },
-        },
-      });
+      const visibleCampaignIds = rawCampaigns.map((c) => c.id);
+      const rawOrders =
+        visibleCampaignIds.length === 0
+          ? []
+          : await prisma.order.findMany({
+              where: normalizedCampaignId
+                ? { campaignId: normalizedCampaignId }
+                : { campaignId: { in: visibleCampaignIds } },
+              orderBy: { createdAt: "desc" },
+              select: {
+                id: true,
+                publicCode: true,
+                campaignId: true,
+                participantName: true,
+                participantWhatsapp: true,
+                paymentMethod: true,
+                status: true,
+                cardFeeCents: true,
+                totalCents: true,
+                requestedNumbersJson: true,
+                createdAt: true,
+                paidAt: true,
+                campaign: {
+                  select: {
+                    slug: true,
+                    title: true,
+                    totalNumbers: true,
+                  },
+                },
+                allocations: {
+                  select: { number: true },
+                  orderBy: { number: "asc" },
+                },
+              },
+            });
 
       const dashboard = buildOrganizerDashboardData({
         allCampaigns: rawCampaigns.map((campaign) => ({
@@ -2833,6 +4027,34 @@ export function createCore(deps: CoreDependencies): Core {
         return actorResult;
       }
 
+      const normalizedId = typeof orderId === "string" ? orderId.trim() : "";
+      const targetOrder = normalizedId
+        ? await prisma.order.findUnique({
+            where: { id: normalizedId },
+            select: {
+              id: true,
+              campaignId: true,
+              campaign: { select: { organizationId: true } },
+            },
+          })
+        : null;
+      if (!targetOrder) {
+        return fail({
+          code: "ORDER_NOT_FOUND",
+          message: "Pedido não encontrado.",
+        });
+      }
+      const canEdit = await canActorEditCampaign(actorResult.data, {
+        id: targetOrder.campaignId,
+        organizationId: targetOrder.campaign.organizationId,
+      });
+      if (!canEdit) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem permissão para confirmar pagamentos desta Campanha.",
+        });
+      }
+
       const result = await confirmAndNotifyOrderPayment(
         { id: orderId },
         {
@@ -2863,6 +4085,7 @@ export function createCore(deps: CoreDependencies): Core {
       if (!actorResult.ok) {
         return actorResult;
       }
+      const actor = actorResult.data;
 
       const normalizedId = typeof orderId === "string" ? orderId.trim() : "";
 
@@ -2873,7 +4096,18 @@ export function createCore(deps: CoreDependencies): Core {
         const existing = normalizedId
           ? await tx.order.findUnique({
               where: { id: normalizedId },
-              include: ORGANIZER_ORDER_INCLUDE,
+              include: {
+                ...ORGANIZER_ORDER_INCLUDE,
+                campaign: {
+                  select: {
+                    id: true,
+                    organizationId: true,
+                    slug: true,
+                    title: true,
+                    totalNumbers: true,
+                  },
+                },
+              },
             })
           : null;
 
@@ -2881,6 +4115,18 @@ export function createCore(deps: CoreDependencies): Core {
           return fail<OrganizerOrderItem>({
             code: "ORDER_NOT_FOUND",
             message: "Pedido não encontrado.",
+          });
+        }
+
+        const canEdit = await canActorEditCampaign(
+          actor,
+          { id: existing.campaignId, organizationId: existing.campaign.organizationId },
+          tx,
+        );
+        if (!canEdit) {
+          return fail<OrganizerOrderItem>({
+            code: "FORBIDDEN",
+            message: "Você não tem permissão para cancelar pedidos desta Campanha.",
           });
         }
 
@@ -2943,6 +4189,7 @@ export function createCore(deps: CoreDependencies): Core {
                 campaign: {
                   select: {
                     id: true,
+                    organizationId: true,
                     winnerOrderPublicCode: true,
                   },
                 },
@@ -2954,6 +4201,18 @@ export function createCore(deps: CoreDependencies): Core {
           return fail<DeleteOrderResult>({
             code: "ORDER_NOT_FOUND",
             message: "Pedido não encontrado.",
+          });
+        }
+
+        const canEdit = await canActorEditCampaign(
+          actorResult.data,
+          { id: existing.campaignId, organizationId: existing.campaign.organizationId },
+          tx,
+        );
+        if (!canEdit) {
+          return fail<DeleteOrderResult>({
+            code: "FORBIDDEN",
+            message: "Você não tem permissão para excluir pedidos desta Campanha.",
           });
         }
 
@@ -3036,7 +4295,7 @@ export function createCore(deps: CoreDependencies): Core {
       const campaign = normalizedCampaignId
         ? await prisma.campaign.findUnique({
             where: { id: normalizedCampaignId },
-            select: { id: true, slug: true, totalNumbers: true },
+            select: { id: true, organizationId: true, slug: true, totalNumbers: true },
           })
         : null;
 
@@ -3044,6 +4303,14 @@ export function createCore(deps: CoreDependencies): Core {
         return fail({
           code: "CAMPAIGN_NOT_FOUND",
           message: "Campanha não encontrada.",
+        });
+      }
+
+      const canView = await canActorViewCampaign(actorResult.data, campaign);
+      if (!canView) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem permissão para exportar dados desta Campanha.",
         });
       }
 
@@ -3278,6 +4545,7 @@ export function createCore(deps: CoreDependencies): Core {
             where: { id: normalizedCampaignId },
             select: {
               id: true,
+              organizationId: true,
               slug: true,
               status: true,
               totalNumbers: true,
@@ -3289,6 +4557,14 @@ export function createCore(deps: CoreDependencies): Core {
         return fail<CampaignWinnerResult>({
           code: "CAMPAIGN_NOT_FOUND",
           message: "Campanha não encontrada.",
+        });
+      }
+
+      const canEdit = await canActorEditCampaign(actorResult.data, campaign, tx);
+      if (!canEdit) {
+        return fail<CampaignWinnerResult>({
+          code: "FORBIDDEN",
+          message: "Você não tem permissão para registrar ou sortear ganhador nesta Campanha.",
         });
       }
 

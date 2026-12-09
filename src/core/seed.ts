@@ -2,6 +2,12 @@ import type { PrismaClient } from "@prisma/client";
 import { hashPassword } from "./password";
 import type { SeedResult } from "./types";
 
+export const DEFAULT_ORGANIZATION = {
+  slug: "igreja-comunidade-jovem",
+  name: "Igreja Comunidade Jovem",
+  description: "Campanhas e ações entre amigos da igreja e seus ministérios.",
+} as const;
+
 export const DEFAULT_ORGANIZER = {
   name: "Coordenação de Jovens",
   email: "organizador@igreja.local",
@@ -51,6 +57,28 @@ export const DEFAULT_CAMPAIGN = {
  * Popula o banco com o Organizador padrão e a Campanha inicial de forma idempotente.
  */
 export async function seedInitialData(prisma: PrismaClient): Promise<SeedResult> {
+  const organizationName =
+    process.env.INITIAL_ORGANIZATION_NAME?.trim() || DEFAULT_ORGANIZATION.name;
+  const organizationSlug = (
+    process.env.INITIAL_ORGANIZATION_SLUG?.trim() || DEFAULT_ORGANIZATION.slug
+  ).toLowerCase();
+
+  let defaultOrg = await prisma.organization.findUnique({
+    where: { slug: organizationSlug },
+  });
+  let organizationCreated = false;
+  if (!defaultOrg) {
+    defaultOrg = await prisma.organization.create({
+      data: {
+        slug: organizationSlug,
+        name: organizationName,
+        description: DEFAULT_ORGANIZATION.description,
+        isActive: true,
+      },
+    });
+    organizationCreated = true;
+  }
+
   const organizerName =
     process.env.INITIAL_ORGANIZER_NAME?.trim() || DEFAULT_ORGANIZER.name;
   const organizerEmail = (
@@ -59,21 +87,48 @@ export async function seedInitialData(prisma: PrismaClient): Promise<SeedResult>
   const organizerPassword =
     process.env.INITIAL_ORGANIZER_PASSWORD?.trim() || DEFAULT_ORGANIZER.passwordPlain;
 
-  const existingOrganizer = await prisma.organizer.findUnique({
+  let initialOrganizer = await prisma.organizer.findUnique({
     where: { email: organizerEmail },
   });
 
   let organizerCreated = false;
-  if (!existingOrganizer) {
-    await prisma.organizer.create({
+  if (!initialOrganizer) {
+    initialOrganizer = await prisma.organizer.create({
       data: {
         name: organizerName,
         email: organizerEmail,
         passwordHash: hashPassword(organizerPassword),
+        isSuperAdmin: true,
       },
     });
     organizerCreated = true;
+  } else if (!initialOrganizer.isSuperAdmin) {
+    initialOrganizer = await prisma.organizer.update({
+      where: { id: initialOrganizer.id },
+      data: { isSuperAdmin: true },
+    });
   }
+
+  await prisma.organizationMember.upsert({
+    where: {
+      organizationId_organizerId: {
+        organizationId: defaultOrg.id,
+        organizerId: initialOrganizer.id,
+      },
+    },
+    update: {},
+    create: {
+      organizationId: defaultOrg.id,
+      organizerId: initialOrganizer.id,
+      role: "ORG_MASTER",
+    },
+  });
+
+  // Migração de campanhas existentes sem organização para o guarda-chuva padrão.
+  await prisma.campaign.updateMany({
+    where: { organizationId: null },
+    data: { organizationId: defaultOrg.id },
+  });
 
   let campaignCreated = false;
   if (organizerCreated) {
@@ -81,6 +136,7 @@ export async function seedInitialData(prisma: PrismaClient): Promise<SeedResult>
     if (campaignCount === 0) {
       await prisma.campaign.create({
         data: {
+          organizationId: defaultOrg.id,
           slug: DEFAULT_CAMPAIGN.slug,
           title: DEFAULT_CAMPAIGN.title,
           subtitle: DEFAULT_CAMPAIGN.subtitle,
@@ -111,6 +167,8 @@ export async function seedInitialData(prisma: PrismaClient): Promise<SeedResult>
   }
 
   return {
+    organizationCreated,
+    organizationSlug: defaultOrg.slug,
     organizerCreated,
     campaignCreated,
     organizerEmail,

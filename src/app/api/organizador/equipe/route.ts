@@ -36,6 +36,9 @@ export async function POST(request: Request) {
       name?: unknown;
       email?: unknown;
       password?: unknown;
+      organizationId?: unknown;
+      organizationRole?: unknown;
+      isSuperAdmin?: unknown;
     } | null;
 
     if (!body) {
@@ -47,6 +50,10 @@ export async function POST(request: Request) {
       name: typeof body.name === "string" ? body.name : "",
       email: typeof body.email === "string" ? body.email : "",
       password: typeof body.password === "string" ? body.password : "",
+      organizationId: typeof body.organizationId === "string" ? body.organizationId : null,
+      organizationRole:
+        body.organizationRole === "ORG_MASTER" ? "ORG_MASTER" : "ORG_VIEWER",
+      isSuperAdmin: Boolean(body.isSuperAdmin),
     });
 
     if (!result.ok) {

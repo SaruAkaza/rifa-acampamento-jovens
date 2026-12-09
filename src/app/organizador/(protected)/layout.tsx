@@ -10,6 +10,9 @@ export default async function ProtectedOrganizerLayout({
   children: React.ReactNode;
 }) {
   const organizer = await requireAuthenticatedOrganizerPage();
+  const canManageAnyOrg =
+    organizer.isSuperAdmin ||
+    organizer.organizations.some((m) => m.role === "ORG_MASTER");
 
   return (
     <div className="min-h-[calc(100vh-8rem)]">
@@ -28,11 +31,19 @@ export default async function ProtectedOrganizerLayout({
             >
               Dashboard
             </Link>
+            {canManageAnyOrg ? (
+              <Link
+                href="/organizador/campanhas/nova"
+                className="rounded-lg px-3 py-1.5 text-sm font-medium text-[#4C6057] transition-colors hover:bg-white hover:text-[#0F231B]"
+              >
+                Nova campanha
+              </Link>
+            ) : null}
             <Link
-              href="/organizador/campanhas/nova"
+              href="/organizador/organizacoes"
               className="rounded-lg px-3 py-1.5 text-sm font-medium text-[#4C6057] transition-colors hover:bg-white hover:text-[#0F231B]"
             >
-              Nova campanha
+              Organizações
             </Link>
             <Link
               href="/organizador/equipe"
@@ -44,7 +55,14 @@ export default async function ProtectedOrganizerLayout({
 
           <div className="flex items-center gap-3">
             <div className="text-right text-xs">
-              <p className="font-semibold text-[#0F231B]">{organizer.name}</p>
+              <p className="font-semibold text-[#0F231B]">
+                {organizer.name}
+                {organizer.isSuperAdmin ? (
+                  <span className="ml-1.5 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-semibold text-[#92400E]">
+                    Super-Admin
+                  </span>
+                ) : null}
+              </p>
               <p className="text-[#4C6057]">{organizer.email}</p>
             </div>
             <OrganizerLogoutButton />

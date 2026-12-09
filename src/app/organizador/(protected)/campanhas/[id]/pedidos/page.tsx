@@ -41,6 +41,11 @@ export default async function OrganizerCampaignOrdersPage({
           </Link>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#122620] sm:text-3xl">
             Pedidos — {campaign.title}
+            {!campaign.canEdit ? (
+              <span className="ml-2.5 align-middle rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-0.5 text-xs font-medium text-[#475569]">
+                Somente leitura
+              </span>
+            ) : null}
           </h1>
           <p className="mt-1 text-sm text-[#4B5D56]">
             Acompanhe a arrecadação em tempo real, confirme pagamentos manuais e envie
@@ -56,12 +61,14 @@ export default async function OrganizerCampaignOrdersPage({
           >
             Exportar CSV (Pagos)
           </a>
-          <Link
-            href={`/organizador/campanhas/${campaign.id}/editar`}
-            className="inline-flex items-center justify-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2 text-sm font-semibold text-[#122620] hover:bg-[#F8F9F6]"
-          >
-            Editar Campanha
-          </Link>
+          {campaign.canEdit ? (
+            <Link
+              href={`/organizador/campanhas/${campaign.id}/editar`}
+              className="inline-flex items-center justify-center rounded-xl border border-[#E2E8E2] bg-white px-4 py-2 text-sm font-semibold text-[#122620] hover:bg-[#F8F9F6]"
+            >
+              Editar Campanha
+            </Link>
+          ) : null}
           {campaign.status !== "DRAFT" ? (
             <Link
               href={`/campanhas/${campaign.slug}`}

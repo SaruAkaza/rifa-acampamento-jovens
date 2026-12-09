@@ -7,8 +7,19 @@ export const dynamic = "force-dynamic";
 export default async function OrganizerTeamPage() {
   const organizer = await requireAuthenticatedOrganizerPage();
   const core = await getSeededCore();
-  const result = await core.listOrganizers(organizer.id);
+  const [result, orgsResult] = await Promise.all([
+    core.listOrganizers(organizer.id),
+    core.listOrganizations(organizer.id),
+  ]);
   const organizers = result.ok ? result.data : [];
+  const allOrganizations = orgsResult.ok ? orgsResult.data : [];
+  const managedOrganizations = organizer.isSuperAdmin
+    ? allOrganizations
+    : allOrganizations.filter((org) =>
+        organizer.organizations.some(
+          (m) => m.organizationId === org.id && m.role === "ORG_MASTER",
+        ),
+      );
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
@@ -17,13 +28,15 @@ export default async function OrganizerTeamPage() {
           Equipe de Organizadores
         </h1>
         <p className="mt-1 text-sm text-[#4B5D56]">
-          Gerencie as contas autorizadas a operar as Campanhas da igreja.
+          Gerencie as contas autorizadas e seus papéis nas organizações.
         </p>
       </div>
 
       <OrganizerTeamManager
         initialOrganizers={organizers}
         currentOrganizerId={organizer.id}
+        currentOrganizer={organizer}
+        managedOrganizations={managedOrganizations}
       />
     </main>
   );

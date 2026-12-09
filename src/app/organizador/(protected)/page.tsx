@@ -27,6 +27,9 @@ export default async function OrganizerDashboardPage() {
   const core = await getSeededCore();
   const result = await core.listOrganizerCampaigns(organizer.id);
   const campaigns = result.ok ? result.data : [];
+  const canCreateCampaign =
+    organizer.isSuperAdmin ||
+    organizer.organizations.some((m) => m.role === "ORG_MASTER");
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
@@ -40,12 +43,14 @@ export default async function OrganizerDashboardPage() {
             campanha.
           </p>
         </div>
-        <Link
-          href="/organizador/campanhas/nova"
-          className="inline-flex items-center justify-center rounded-xl bg-[#146C43] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434]"
-        >
-          + Nova campanha
-        </Link>
+        {canCreateCampaign ? (
+          <Link
+            href="/organizador/campanhas/nova"
+            className="inline-flex items-center justify-center rounded-xl bg-[#146C43] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434]"
+          >
+            + Nova campanha
+          </Link>
+        ) : null}
       </div>
 
       {campaigns.length === 0 ? (
@@ -86,6 +91,16 @@ export default async function OrganizerDashboardPage() {
                     >
                       {statusMeta.label}
                     </span>
+                    {campaign.organization ? (
+                      <span className="inline-flex items-center rounded-full border border-[#146C43]/25 bg-[#E6F4EC]/70 px-2.5 py-0.5 text-xs font-semibold text-[#0F5434]">
+                        {campaign.organization.name}
+                      </span>
+                    ) : null}
+                    {!campaign.canEdit ? (
+                      <span className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-0.5 text-xs font-medium text-[#475569]">
+                        Somente leitura
+                      </span>
+                    ) : null}
                     <span className="inline-flex items-center rounded-full border border-[#DCE3DC] bg-[#F4F6F3] px-2.5 py-0.5 text-xs font-medium text-[#0F231B]">
                       {pixLabel}
                     </span>
@@ -147,14 +162,16 @@ export default async function OrganizerDashboardPage() {
                       href={`/organizador/campanhas/${campaign.id}/pedidos`}
                       className="inline-flex flex-1 items-center justify-center rounded-xl bg-[#146C43] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0F5434]"
                     >
-                      Gerenciar Pedidos
+                      {campaign.canEdit ? "Gerenciar Pedidos" : "Ver Pedidos"}
                     </Link>
-                    <Link
-                      href={`/organizador/campanhas/${campaign.id}/editar`}
-                      className="inline-flex items-center justify-center rounded-xl border border-[#DCE3DC] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F231B] transition-colors hover:bg-[#F4F6F3]"
-                    >
-                      Editar Campanha
-                    </Link>
+                    {campaign.canEdit ? (
+                      <Link
+                        href={`/organizador/campanhas/${campaign.id}/editar`}
+                        className="inline-flex items-center justify-center rounded-xl border border-[#DCE3DC] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F231B] transition-colors hover:bg-[#F4F6F3]"
+                      >
+                        Editar Campanha
+                      </Link>
+                    ) : null}
                     {campaign.status !== "DRAFT" ? (
                       <Link
                         href={`/campanhas/${campaign.slug}`}

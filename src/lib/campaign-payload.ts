@@ -42,6 +42,7 @@ export function parseCampaignMutationBody(raw: unknown): CampaignMutationInput |
   });
 
   return {
+    organizationId: asOptionalString(body.organizationId),
     title: asString(body.title),
     slug: asString(body.slug),
     subtitle: asString(body.subtitle),

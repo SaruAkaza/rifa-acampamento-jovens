@@ -8,18 +8,63 @@ datasource db {
 }
 
 model Organizer {
-  id              String     @id @default(cuid())
-  name            String
-  email           String     @unique
-  passwordHash    String
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  confirmedOrders Order[]
-  drawnCampaigns  Campaign[] @relation("CampaignWinnerDrawnBy")
+  id                      String               @id @default(cuid())
+  name                    String
+  email                   String               @unique
+  passwordHash            String
+  isSuperAdmin            Boolean              @default(false)
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+  confirmedOrders         Order[]
+  drawnCampaigns          Campaign[]           @relation("CampaignWinnerDrawnBy")
+  organizationMemberships OrganizationMember[]
+  campaignMemberships     CampaignMember[]
+}
+
+model Organization {
+  id          String               @id @default(cuid())
+  slug        String               @unique
+  name        String
+  description String               @default("")
+  logoUrl     String?
+  isActive    Boolean              @default(true)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  campaigns   Campaign[]
+  members     OrganizationMember[]
+}
+
+model OrganizationMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  organizerId    String
+  role           String       @default("ORG_VIEWER")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizer      Organizer    @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, organizerId])
+  @@index([organizerId])
+}
+
+model CampaignMember {
+  id          String    @id @default(cuid())
+  campaignId  String
+  organizerId String
+  role        String    @default("EDITOR")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  organizer   Organizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, organizerId])
+  @@index([organizerId])
 }
 
 model Campaign {
   id                           String             @id @default(cuid())
+  organizationId               String?
   slug                         String             @unique
   title                        String
   subtitle                     String
@@ -58,7 +103,11 @@ model Campaign {
   images                       CampaignImage[]
   orders                       Order[]
   allocations                  NumberAllocation[]
+  members                      CampaignMember[]
+  organization                 Organization?      @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   winnerDrawnByOrganizer       Organizer?         @relation("CampaignWinnerDrawnBy", fields: [winnerDrawnByOrganizerId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
 }
 
 model CampaignImage {

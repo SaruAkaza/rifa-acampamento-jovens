@@ -8,6 +8,69 @@ export type PaymentMethod = "PIX" | "CARD" | "CASH";
 export type OrderStatus = "RESERVED" | "PAID" | "EXPIRED" | "CANCELLED";
 export type WhatsappDeliveryStatus = "PENDING" | "SENT";
 export type WinnerDrawMethod = "MANUAL" | "RANDOM";
+export type OrganizationRole = "ORG_MASTER" | "ORG_VIEWER";
+export type CampaignRole = "EDITOR";
+
+export interface PublicOrganizationSummary {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  logoUrl: string | null;
+}
+
+export interface PublicOrganizationWithCampaigns extends PublicOrganizationSummary {
+  campaigns: PublicCampaignSummary[];
+}
+
+export interface OrganizerOrganizationMembership {
+  organizationId: string;
+  organizationSlug: string;
+  organizationName: string;
+  role: OrganizationRole;
+}
+
+export interface OrganizationMemberItem {
+  id: string;
+  organizerId: string;
+  name: string;
+  email: string;
+  isSuperAdmin: boolean;
+  role: OrganizationRole;
+  createdAt: string;
+}
+
+export interface OrganizationDetail {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  logoUrl: string | null;
+  isActive: boolean;
+  campaignsCount: number;
+  membersCount: number;
+  createdAt: string;
+  updatedAt: string;
+  members: OrganizationMemberItem[];
+}
+
+export interface OrganizationMutationInput {
+  name: string;
+  slug: string;
+  description?: string | null;
+  logoUrl?: string | null;
+  isActive?: boolean;
+  masterOrganizerId?: string | null;
+}
+
+export interface CampaignMemberItem {
+  id: string;
+  organizerId: string;
+  name: string;
+  email: string;
+  role: CampaignRole;
+  createdAt: string;
+}
 
 export interface PublicCampaignWinner {
   number: number;
@@ -85,6 +148,7 @@ export interface PublicCampaignSummary {
   totalNumbers: number;
   unitPriceCents: number;
   maxNumbersPerOrder: number;
+  organization: PublicOrganizationSummary | null;
   coverImage: PublicCampaignImage | null;
   counters: CampaignCounters;
   winner: PublicCampaignWinner | null;
@@ -116,6 +180,7 @@ export interface PublicCampaignDetail {
   acceptsCard: boolean;
   cardFeeBasisPoints: number;
   cardMaxInstallments: number;
+  organization: PublicOrganizationSummary | null;
   images: PublicCampaignImage[];
   counters: CampaignCounters;
   numbers: PublicCampaignNumber[];
@@ -212,6 +277,8 @@ export interface OrganizerAccount {
   id: string;
   name: string;
   email: string;
+  isSuperAdmin: boolean;
+  organizations: OrganizerOrganizationMembership[];
   createdAt: string;
 }
 
@@ -224,6 +291,9 @@ export interface CreateOrganizerInput {
   name: string;
   email: string;
   password: string;
+  organizationId?: string | null;
+  organizationRole?: OrganizationRole;
+  isSuperAdmin?: boolean;
 }
 
 export interface ChangeOrganizerPasswordInput {
@@ -238,6 +308,9 @@ export interface CampaignImageInput {
 
 export interface OrganizerCampaignSummary {
   id: string;
+  organizationId: string | null;
+  organization: PublicOrganizationSummary | null;
+  canEdit: boolean;
   slug: string;
   title: string;
   subtitle: string;
@@ -261,6 +334,9 @@ export interface OrganizerCampaignSummary {
 
 export interface OrganizerCampaignDetail {
   id: string;
+  organizationId: string | null;
+  organization: PublicOrganizationSummary | null;
+  canEdit: boolean;
   slug: string;
   title: string;
   subtitle: string;
@@ -293,6 +369,7 @@ export interface OrganizerCampaignDetail {
 }
 
 export interface CampaignMutationInput {
+  organizationId?: string | null;
   title: string;
   slug: string;
   subtitle: string;
@@ -336,10 +413,17 @@ export type CoreErrorCode =
   | "PAYMENT_METHOD_NOT_AVAILABLE"
   | "PIX_NOT_CONFIGURED"
   | "UNAUTHORIZED"
+  | "FORBIDDEN"
   | "INVALID_CREDENTIALS"
   | "INVALID_ORGANIZER_NAME"
   | "INVALID_PASSWORD"
   | "ORGANIZER_EMAIL_EXISTS"
+  | "ORGANIZER_NOT_FOUND"
+  | "ORGANIZATION_NOT_FOUND"
+  | "ORGANIZATION_SLUG_EXISTS"
+  | "INVALID_ORGANIZATION_DATA"
+  | "INVALID_ORGANIZATION_SLUG"
+  | "INVALID_ROLE"
   | "INVALID_CAMPAIGN_DATA"
   | "INVALID_CAMPAIGN_SLUG"
   | "CAMPAIGN_SLUG_EXISTS"
@@ -372,6 +456,8 @@ export type CoreResult<T> =
   | { ok: false; error: CoreError };
 
 export interface SeedResult {
+  organizationCreated: boolean;
+  organizationSlug: string;
   organizerCreated: boolean;
   campaignCreated: boolean;
   organizerEmail: string;
@@ -666,6 +752,8 @@ export interface DeleteCampaignResult {
 export interface Core {
   seedInitialData(): Promise<SeedResult>;
   listActiveCampaigns(): Promise<PublicCampaignSummary[]>;
+  listPublicOrganizationsWithCampaigns(): Promise<PublicOrganizationWithCampaigns[]>;
+  getPublicOrganizationBySlug(slug: string): Promise<PublicOrganizationWithCampaigns | null>;
   getPublicCampaignBySlug(slug: string): Promise<PublicCampaignDetail | null>;
   previewSelection(input: PreviewSelectionInput): Promise<CoreResult<SelectionSummary>>;
   quickPickNumbers(input: QuickPickInput): Promise<CoreResult<QuickPickResult>>;
@@ -689,6 +777,42 @@ export interface Core {
     actorOrganizerId: string,
     input: ChangeOrganizerPasswordInput,
   ): Promise<CoreResult<{ changed: true }>>;
+  listOrganizations(
+    actorOrganizerId: string,
+  ): Promise<CoreResult<OrganizationDetail[]>>;
+  createOrganization(
+    actorOrganizerId: string,
+    input: OrganizationMutationInput,
+  ): Promise<CoreResult<OrganizationDetail>>;
+  updateOrganization(
+    actorOrganizerId: string,
+    organizationId: string,
+    input: OrganizationMutationInput,
+  ): Promise<CoreResult<OrganizationDetail>>;
+  upsertOrganizationMember(
+    actorOrganizerId: string,
+    organizationId: string,
+    input: { organizerId: string; role: OrganizationRole },
+  ): Promise<CoreResult<OrganizationMemberItem>>;
+  removeOrganizationMember(
+    actorOrganizerId: string,
+    organizationId: string,
+    organizerId: string,
+  ): Promise<CoreResult<{ removed: true }>>;
+  listCampaignMembers(
+    actorOrganizerId: string,
+    campaignId: string,
+  ): Promise<CoreResult<CampaignMemberItem[]>>;
+  upsertCampaignMember(
+    actorOrganizerId: string,
+    campaignId: string,
+    input: { organizerId: string; role?: CampaignRole },
+  ): Promise<CoreResult<CampaignMemberItem>>;
+  removeCampaignMember(
+    actorOrganizerId: string,
+    campaignId: string,
+    organizerId: string,
+  ): Promise<CoreResult<{ removed: true }>>;
   listOrganizerCampaigns(
     actorOrganizerId: string,
   ): Promise<CoreResult<OrganizerCampaignSummary[]>>;

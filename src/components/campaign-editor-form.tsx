@@ -10,12 +10,15 @@ import {
   type CampaignStatus,
   type OrganizerCampaignDetail,
   type PixMode,
+  type PublicOrganizationSummary,
 } from "@/core/client";
+import { PaymentSetupGuide } from "@/components/payment-setup-guide";
 import { parseMediaEmbed } from "@/lib/media-embed";
 
 interface CampaignEditorFormProps {
   mode: "create" | "edit";
   initialCampaign?: OrganizerCampaignDetail;
+  availableOrganizations?: PublicOrganizationSummary[];
 }
 
 function formatCentsAsInput(cents: number): string {
@@ -56,9 +59,13 @@ function parsePercentToBasisPoints(raw: string): number {
 export function CampaignEditorForm({
   mode,
   initialCampaign,
+  availableOrganizations = [],
 }: CampaignEditorFormProps) {
   const router = useRouter();
 
+  const [organizationId, setOrganizationId] = useState(
+    initialCampaign?.organizationId ?? availableOrganizations[0]?.id ?? "",
+  );
   const [title, setTitle] = useState(initialCampaign?.title ?? "");
   const [slug, setSlug] = useState(initialCampaign?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(mode === "edit");
@@ -290,6 +297,7 @@ export function CampaignEditorForm({
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          organizationId: organizationId || null,
           title,
           slug,
           subtitle,
@@ -393,6 +401,29 @@ export function CampaignEditorForm({
         </p>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          {availableOrganizations.length > 0 ? (
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="campaign-organization"
+                className="mb-1.5 block text-sm font-medium text-[#122620]"
+              >
+                Organização (Guarda-chuva)
+              </label>
+              <select
+                id="campaign-organization"
+                value={organizationId}
+                onChange={(event) => setOrganizationId(event.target.value)}
+                className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+              >
+                {availableOrganizations.map((org) => (
+                  <option key={org.id} value={org.id}>
+                    {org.name} (/org/{org.slug})
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
           <div>
             <label
               htmlFor="campaign-title"
@@ -836,6 +867,8 @@ export function CampaignEditorForm({
         </p>
 
         <div className="mt-5 space-y-5">
+          <PaymentSetupGuide campaignSlug={slug} />
+
           <div className="grid gap-3 sm:grid-cols-2">
             <label
               className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${
