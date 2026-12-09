@@ -82,6 +82,7 @@ model Campaign {
   cardFeeBasisPoints           Int                @default(0)
   cardMaxInstallments          Int                @default(12)
   goalCents                    Int?
+  showSellerRanking            Boolean            @default(false)
   coverImageUrl                String?
   pixKey                       String?
   pixReceiverName              String?
@@ -104,6 +105,8 @@ model Campaign {
   orders                       Order[]
   allocations                  NumberAllocation[]
   members                      CampaignMember[]
+  sellers                      CampaignSeller[]
+  combos                       CampaignCombo[]
   organization                 Organization?      @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   winnerDrawnByOrganizer       Organizer?         @relation("CampaignWinnerDrawnBy", fields: [winnerDrawnByOrganizerId], references: [id], onDelete: SetNull)
 
@@ -121,10 +124,37 @@ model CampaignImage {
   @@index([campaignId, sortOrder])
 }
 
+model CampaignSeller {
+  id         String   @id @default(cuid())
+  campaignId String
+  name       String
+  code       String
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  orders     Order[]
+
+  @@unique([campaignId, code])
+  @@index([campaignId])
+}
+
+model CampaignCombo {
+  id              String   @id @default(cuid())
+  campaignId      String
+  quantity        Int
+  totalPriceCents Int
+  createdAt       DateTime @default(now())
+  campaign        Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, quantity])
+  @@index([campaignId])
+}
+
 model Order {
   id                     String             @id @default(cuid())
   publicCode             String             @unique
   campaignId             String
+  sellerId               String?
   participantName        String
   participantWhatsapp    String
   participantEmail       String?
@@ -145,10 +175,12 @@ model Order {
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
   campaign               Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  seller                 CampaignSeller?    @relation(fields: [sellerId], references: [id], onDelete: SetNull)
   confirmedByOrganizer   Organizer?         @relation(fields: [confirmedByOrganizerId], references: [id], onDelete: SetNull)
   allocations            NumberAllocation[]
 
   @@index([campaignId, status])
+  @@index([campaignId, sellerId])
   @@index([campaignId, status, expiresAt])
   @@index([campaignId, status, whatsappStatus])
   @@index([campaignId, gatewayPaymentId])

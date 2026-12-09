@@ -362,6 +362,8 @@ describe("Core — Fundação, Seed e Vitrine Pública", () => {
         unitPriceCents: 2000,
         maxNumbersPerOrder: 50,
         quantity: 3,
+        regularTotalCents: 6000,
+        discountCents: 0,
         totalCents: 6000,
         selectedNumbers: [
           { number: 3, label: "003" },

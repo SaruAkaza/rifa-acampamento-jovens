@@ -1,5 +1,6 @@
 import type {
   AutomaticPixProvider,
+  CampaignComboInput,
   CampaignImageInput,
   CampaignMutationInput,
   CampaignStatus,
@@ -41,6 +42,17 @@ export function parseCampaignMutationBody(raw: unknown): CampaignMutationInput |
     };
   });
 
+  const combos: CampaignComboInput[] | undefined = Array.isArray(body.combos)
+    ? body.combos.map((item) => {
+        const record =
+          item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+        return {
+          quantity: asNumber(record.quantity),
+          totalPriceCents: asNumber(record.totalPriceCents),
+        };
+      })
+    : undefined;
+
   return {
     organizationId: asOptionalString(body.organizationId),
     title: asString(body.title),
@@ -62,6 +74,8 @@ export function parseCampaignMutationBody(raw: unknown): CampaignMutationInput |
     cardMaxInstallments:
       body.cardMaxInstallments === undefined ? 12 : asNumber(body.cardMaxInstallments),
     goalCents: asOptionalPositiveInt(body.goalCents),
+    showSellerRanking: Boolean(body.showSellerRanking),
+    combos,
     coverImageUrl: asOptionalString(body.coverImageUrl),
     pixKey: asOptionalString(body.pixKey),
     pixReceiverName: asOptionalString(body.pixReceiverName),

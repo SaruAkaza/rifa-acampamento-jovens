@@ -20,6 +20,7 @@ export async function POST(
       participantWhatsapp?: unknown;
       participantEmail?: unknown;
       paymentMethod?: unknown;
+      sellerCode?: unknown;
     } | null;
 
     if (!body) {
@@ -41,6 +42,7 @@ export async function POST(
       participantEmail:
         typeof body.participantEmail === "string" ? body.participantEmail : null,
       paymentMethod: body.paymentMethod as PaymentMethod,
+      sellerCode: typeof body.sellerCode === "string" ? body.sellerCode : null,
       returnBaseUrl: resolveReceiptBaseUrlFromRequest(request),
     });
 

@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  calculateComboPricing,
   formatCurrencyBrl,
   formatDateTimeBr,
   formatNumberLabel,
+  type CampaignComboItem,
   type CampaignCounters,
   type CampaignStatus,
   type PublicCampaignNumber,
@@ -32,6 +34,7 @@ interface CampaignNumberWorkspaceProps {
   initialCounters: CampaignCounters;
   initialNumbers: PublicCampaignNumber[];
   initialWinner: PublicCampaignWinner | null;
+  combos?: CampaignComboItem[];
 }
 
 interface OccupiedInspector {
@@ -58,6 +61,7 @@ export function CampaignNumberWorkspace({
   initialCounters,
   initialNumbers,
   initialWinner,
+  combos = [],
 }: CampaignNumberWorkspaceProps) {
   const router = useRouter();
   const [campaignStatus, setCampaignStatus] = useState<CampaignStatus>(initialStatus);
@@ -82,6 +86,18 @@ export function CampaignNumberWorkspace({
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [feedbackKind, setFeedbackKind] = useState<"info" | "error">("info");
   const [occupiedInfo, setOccupiedInfo] = useState<OccupiedInspector | null>(null);
+  const [sellerCode, setSellerCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref")?.trim();
+    if (ref) {
+      setSellerCode(ref);
+    }
+  }, []);
 
   const isActive = campaignStatus === "ACTIVE";
 
@@ -243,7 +259,11 @@ export function CampaignNumberWorkspace({
     [selectedNumbers, totalNumbers],
   );
 
-  const totalCents = selectedNumbers.length * unitPriceCents;
+  const pricing = useMemo(
+    () => calculateComboPricing(selectedNumbers.length, unitPriceCents, combos),
+    [selectedNumbers.length, unitPriceCents, combos],
+  );
+  const totalCents = pricing.totalCents;
 
   function showError(message: string) {
     setFeedbackKind("error");
@@ -776,6 +796,11 @@ export function CampaignNumberWorkspace({
                   >
                     {formatCurrencyBrl(totalCents)}
                   </strong>
+                  {pricing.discountCents > 0 ? (
+                    <span className="ml-2 rounded-full bg-[#E6F4EC] px-2 py-0.5 text-xs font-semibold text-[#0F5434]">
+                      Combo: -{formatCurrencyBrl(pricing.discountCents)}
+                    </span>
+                  ) : null}
                 </p>
               </div>
 
@@ -846,6 +871,7 @@ export function CampaignNumberWorkspace({
         acceptsCard={acceptsCard}
         cardFeeBasisPoints={cardFeeBasisPoints}
         cardMaxInstallments={cardMaxInstallments}
+        sellerCode={sellerCode}
         onClose={() => setIsCheckoutOpen(false)}
         onSuccess={handleCheckoutSuccess}
         onUnavailableConflict={handleCheckoutConflict}

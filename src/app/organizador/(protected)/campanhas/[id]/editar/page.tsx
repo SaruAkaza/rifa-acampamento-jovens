@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { CampaignEditorForm } from "@/components/campaign-editor-form";
 import { CampaignMembersManager } from "@/components/campaign-members-manager";
+import { CampaignSellersManager } from "@/components/campaign-sellers-manager";
 import { getSeededCore } from "@/lib/core";
 import { requireAuthenticatedOrganizerPage } from "@/lib/session";
 
@@ -45,7 +46,7 @@ export default async function EditCampaignPage({
         (m) => m.organizationId === campaign.organizationId && m.role === "ORG_MASTER",
       ));
 
-  const [orgsResult, membersResult, organizersResult] = await Promise.all([
+  const [orgsResult, membersResult, organizersResult, sellersResult] = await Promise.all([
     core.listOrganizations(organizer.id),
     canDelegateCampaign
       ? core.listCampaignMembers(organizer.id, campaign.id)
@@ -53,6 +54,7 @@ export default async function EditCampaignPage({
     canDelegateCampaign
       ? core.listOrganizers(organizer.id)
       : Promise.resolve({ ok: true as const, data: [] }),
+    core.listCampaignSellers(organizer.id, campaign.id),
   ]);
 
   const allOrganizations = orgsResult.ok ? orgsResult.data : [];
@@ -101,6 +103,12 @@ export default async function EditCampaignPage({
           availableOrganizers={organizersResult.ok ? organizersResult.data : []}
         />
       ) : null}
+
+      <CampaignSellersManager
+        campaignId={campaign.id}
+        campaignSlug={campaign.slug}
+        initialSellers={sellersResult.ok ? sellersResult.data : []}
+      />
     </main>
   );
 }

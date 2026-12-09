@@ -10,7 +10,12 @@ import {
   reconcileExpiredOrdersAtomically,
   reconcileExpiredOrdersInTx,
 } from "./expiration";
-import { calculateCardFeeCents, formatNumberLabel } from "./format";
+import {
+  calculateCardFeeCents,
+  calculateComboPricing,
+  formatNumberLabel,
+  slugifyText,
+} from "./format";
 import { hashPassword, verifyPassword } from "./password";
 import { buildStaticPixBrCode } from "./pix-brcode";
 import { generatePixQrCodeDataUrl } from "./qrcode";
@@ -26,6 +31,7 @@ import type {
   CampaignMemberItem,
   CampaignMutationInput,
   CampaignRole,
+  CampaignSellerItem,
   CampaignStatus,
   CampaignWinnerResult,
   ChangeOrganizerPasswordInput,
@@ -64,6 +70,7 @@ import type {
   PreviewSelectionInput,
   PublicCampaignDetail,
   PublicCampaignNumber,
+  PublicCampaignSellerRankingItem,
   PublicCampaignSummary,
   PublicCampaignWinner,
   PublicOrderDetail,
@@ -144,6 +151,9 @@ const ORGANIZER_CAMPAIGN_INCLUDE = {
   },
   images: {
     orderBy: { sortOrder: "asc" },
+  },
+  combos: {
+    orderBy: { quantity: "asc" },
   },
   winnerDrawnByOrganizer: {
     select: { id: true, name: true },
@@ -652,6 +662,7 @@ function formatOrganizerCampaignDetail(
     cardFeeBasisPoints: number;
     cardMaxInstallments: number;
     goalCents: number | null;
+    showSellerRanking: boolean;
     coverImageUrl: string | null;
     pixKey: string | null;
     pixReceiverName: string | null;
@@ -662,6 +673,7 @@ function formatOrganizerCampaignDetail(
     createdAt: Date;
     updatedAt: Date;
     images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
+    combos: Array<{ id: string; quantity: number; totalPriceCents: number }>;
     allocations: Array<{ order: { status: string } }>;
   },
   canEdit = true,
@@ -689,6 +701,12 @@ function formatOrganizerCampaignDetail(
     cardFeeBasisPoints: campaign.cardFeeBasisPoints,
     cardMaxInstallments: campaign.cardMaxInstallments,
     goalCents: campaign.goalCents,
+    showSellerRanking: Boolean(campaign.showSellerRanking),
+    combos: campaign.combos.map((combo) => ({
+      id: combo.id,
+      quantity: combo.quantity,
+      totalPriceCents: combo.totalPriceCents,
+    })),
     pixKey: campaign.pixKey,
     pixReceiverName: campaign.pixReceiverName,
     pixReceiverCity: campaign.pixReceiverCity,
@@ -743,6 +761,7 @@ function buildCampaignPersistenceData(
     cardFeeBasisPoints: data.cardFeeBasisPoints,
     cardMaxInstallments: data.cardMaxInstallments,
     goalCents: data.goalCents,
+    showSellerRanking: data.showSellerRanking,
     coverImageUrl: data.coverImageUrl,
     pixKey: data.pixKey,
     pixReceiverName: data.pixReceiverName,
@@ -923,7 +942,10 @@ function formatPublicOrder(order: {
   const numbers = parseRequestedNumbers(order.requestedNumbersJson, order.allocations);
   const showPixInstructions = status === "RESERVED" && paymentMethod === "PIX";
   const showCardCheckout = status === "RESERVED" && paymentMethod === "CARD";
-  const subtotalCents = numbers.length * order.campaign.unitPriceCents;
+  const subtotalCents =
+    order.totalCents >= order.cardFeeCents
+      ? order.totalCents - order.cardFeeCents
+      : numbers.length * order.campaign.unitPriceCents;
   const numberItems = buildSelectionItems(numbers, order.campaign.totalNumbers);
   const receipt =
     status === "PAID" && order.paidAt
@@ -1614,6 +1636,13 @@ export function createCore(deps: CoreDependencies): Core {
         totalNumbers: true,
         unitPriceCents: true,
         maxNumbersPerOrder: true,
+        combos: {
+          select: {
+            quantity: true,
+            totalPriceCents: true,
+          },
+          orderBy: { quantity: "asc" },
+        },
       },
     });
 
@@ -1658,6 +1687,13 @@ export function createCore(deps: CoreDependencies): Core {
         automaticPixProvider: true,
         automaticPixAccessToken: true,
         automaticPixWebhookSecret: true,
+        combos: {
+          select: {
+            quantity: true,
+            totalPriceCents: true,
+          },
+          orderBy: { quantity: "asc" },
+        },
       },
     });
 
@@ -1857,6 +1893,9 @@ export function createCore(deps: CoreDependencies): Core {
           images: {
             orderBy: { sortOrder: "asc" },
           },
+          combos: {
+            orderBy: { quantity: "asc" },
+          },
           allocations: {
             where: {
               order: {
@@ -1990,6 +2029,9 @@ export function createCore(deps: CoreDependencies): Core {
           images: {
             orderBy: { sortOrder: "asc" },
           },
+          combos: {
+            orderBy: { quantity: "asc" },
+          },
           allocations: {
             where: {
               order: {
@@ -2038,6 +2080,37 @@ export function createCore(deps: CoreDependencies): Core {
         });
       }
 
+      let sellerRanking: PublicCampaignSellerRankingItem[] = [];
+      if (campaign.showSellerRanking) {
+        const sellers = await prisma.campaignSeller.findMany({
+          where: { campaignId: campaign.id, isActive: true },
+          select: {
+            name: true,
+            code: true,
+            orders: {
+              where: { status: "PAID" },
+              select: {
+                allocations: {
+                  select: { id: true },
+                },
+              },
+            },
+          },
+        });
+        sellerRanking = sellers
+          .map((seller) => ({
+            name: seller.name,
+            code: seller.code,
+            paidNumbersCount: seller.orders.reduce(
+              (sum, order) => sum + order.allocations.length,
+              0,
+            ),
+          }))
+          .filter((item) => item.paidNumbersCount > 0)
+          .sort((a, b) => b.paidNumbersCount - a.paidNumbersCount)
+          .slice(0, 10);
+      }
+
       return {
         id: campaign.id,
         slug: campaign.slug,
@@ -2057,6 +2130,13 @@ export function createCore(deps: CoreDependencies): Core {
         acceptsCard: campaign.acceptsCard,
         cardFeeBasisPoints: campaign.cardFeeBasisPoints,
         cardMaxInstallments: campaign.cardMaxInstallments,
+        showSellerRanking: Boolean(campaign.showSellerRanking),
+        combos: campaign.combos.map((combo) => ({
+          id: combo.id,
+          quantity: combo.quantity,
+          totalPriceCents: combo.totalPriceCents,
+        })),
+        sellerRanking,
         organization: formatPublicOrganization(campaign.organization),
         images: campaign.images.map((img) => ({
           id: img.id,
@@ -2114,6 +2194,12 @@ export function createCore(deps: CoreDependencies): Core {
         }
       }
 
+      const pricing = calculateComboPricing(
+        uniqueNumbers.length,
+        campaign.unitPriceCents,
+        campaign.combos,
+      );
+
       return {
         ok: true,
         data: {
@@ -2122,7 +2208,9 @@ export function createCore(deps: CoreDependencies): Core {
           unitPriceCents: campaign.unitPriceCents,
           maxNumbersPerOrder: campaign.maxNumbersPerOrder,
           quantity: uniqueNumbers.length,
-          totalCents: uniqueNumbers.length * campaign.unitPriceCents,
+          regularTotalCents: pricing.regularTotalCents,
+          discountCents: pricing.discountCents,
+          totalCents: pricing.totalCents,
           selectedNumbers: buildSelectionItems(uniqueNumbers, campaign.totalNumbers),
         },
       };
@@ -2214,6 +2302,12 @@ export function createCore(deps: CoreDependencies): Core {
         ...pickedNumbersRaw,
       ]);
 
+      const pricing = calculateComboPricing(
+        mergedSelected.length,
+        campaign.unitPriceCents,
+        campaign.combos,
+      );
+
       return {
         ok: true,
         data: {
@@ -2222,7 +2316,9 @@ export function createCore(deps: CoreDependencies): Core {
           unitPriceCents: campaign.unitPriceCents,
           maxNumbersPerOrder: campaign.maxNumbersPerOrder,
           quantity: mergedSelected.length,
-          totalCents: mergedSelected.length * campaign.unitPriceCents,
+          regularTotalCents: pricing.regularTotalCents,
+          discountCents: pricing.discountCents,
+          totalCents: pricing.totalCents,
           pickedNumbers: buildSelectionItems(pickedNumbersRaw, campaign.totalNumbers),
           selectedNumbers: buildSelectionItems(mergedSelected, campaign.totalNumbers),
         },
@@ -2314,12 +2410,34 @@ export function createCore(deps: CoreDependencies): Core {
         });
       }
 
-      const subtotalCents = uniqueNumbers.length * campaign.unitPriceCents;
+      const pricing = calculateComboPricing(
+        uniqueNumbers.length,
+        campaign.unitPriceCents,
+        campaign.combos,
+      );
+      const subtotalCents = pricing.totalCents;
       const cardFeeCents = useCardCheckout
         ? calculateCardFeeCents(subtotalCents, campaign.cardFeeBasisPoints)
         : 0;
       const totalCents = subtotalCents + cardFeeCents;
       const requestedNumbersJson = JSON.stringify(uniqueNumbers);
+
+      const normalizedSellerCode =
+        typeof input.sellerCode === "string" && input.sellerCode.trim()
+          ? slugifyText(input.sellerCode.trim(), 60)
+          : null;
+      const matchedSeller = normalizedSellerCode
+        ? await prisma.campaignSeller.findUnique({
+            where: {
+              campaignId_code: {
+                campaignId: campaign.id,
+                code: normalizedSellerCode,
+              },
+            },
+            select: { id: true, isActive: true },
+          })
+        : null;
+      const sellerId = matchedSeller?.isActive ? matchedSeller.id : null;
 
       for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
         const now = clock();
@@ -2381,6 +2499,7 @@ export function createCore(deps: CoreDependencies): Core {
               data: {
                 publicCode,
                 campaignId: campaign.id,
+                sellerId,
                 participantName: participant.participantName,
                 participantWhatsapp: participant.participantWhatsapp,
                 participantEmail: participant.participantEmail,
@@ -3359,6 +3478,216 @@ export function createCore(deps: CoreDependencies): Core {
       return { ok: true, data: { removed: true } };
     },
 
+    async listCampaignSellers(
+      actorOrganizerId: string,
+      campaignId: string,
+    ): Promise<CoreResult<CampaignSellerItem[]>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+      const campaign = normalizedCampaignId
+        ? await prisma.campaign.findUnique({
+            where: { id: normalizedCampaignId },
+            select: { id: true, organizationId: true },
+          })
+        : null;
+      if (!campaign) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      const canView = await canActorViewCampaign(actorResult.data, campaign);
+      if (!canView) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem acesso aos vendedores desta Campanha.",
+        });
+      }
+
+      const sellers = await prisma.campaignSeller.findMany({
+        where: { campaignId: campaign.id },
+        orderBy: { createdAt: "asc" },
+        include: {
+          orders: {
+            where: { status: "PAID" },
+            select: {
+              totalCents: true,
+              cardFeeCents: true,
+              allocations: { select: { id: true } },
+            },
+          },
+        },
+      });
+
+      const items: CampaignSellerItem[] = sellers.map((seller) => ({
+        id: seller.id,
+        name: seller.name,
+        code: seller.code,
+        isActive: seller.isActive,
+        paidOrdersCount: seller.orders.length,
+        paidNumbersCount: seller.orders.reduce(
+          (sum, order) => sum + order.allocations.length,
+          0,
+        ),
+        paidRevenueCents: seller.orders.reduce(
+          (sum, order) => sum + Math.max(0, order.totalCents - order.cardFeeCents),
+          0,
+        ),
+        createdAt: seller.createdAt.toISOString(),
+      }));
+
+      items.sort((a, b) => {
+        if (b.paidNumbersCount !== a.paidNumbersCount) {
+          return b.paidNumbersCount - a.paidNumbersCount;
+        }
+        return a.name.localeCompare(b.name, "pt-BR");
+      });
+
+      return { ok: true, data: items };
+    },
+
+    async createCampaignSeller(
+      actorOrganizerId: string,
+      campaignId: string,
+      input: { name: string; code?: string | null },
+    ): Promise<CoreResult<CampaignSellerItem>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+      const campaign = normalizedCampaignId
+        ? await prisma.campaign.findUnique({
+            where: { id: normalizedCampaignId },
+            select: { id: true, organizationId: true },
+          })
+        : null;
+      if (!campaign) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      const canEdit = await canActorEditCampaign(actorResult.data, campaign);
+      if (!canEdit) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem permissão para gerenciar vendedores desta Campanha.",
+        });
+      }
+
+      const name = typeof input.name === "string" ? input.name.trim() : "";
+      if (name.length < 2) {
+        return fail({
+          code: "INVALID_SELLER_DATA",
+          message: "Informe o nome do vendedor (mínimo 2 caracteres).",
+        });
+      }
+
+      const rawCode =
+        typeof input.code === "string" && input.code.trim() ? input.code.trim() : name;
+      const code = slugifyText(rawCode, 60);
+      if (!code || code.length < 2) {
+        return fail({
+          code: "INVALID_SELLER_DATA",
+          message: "Informe um código de indicação válido (letras/números).",
+        });
+      }
+
+      try {
+        const created = await prisma.campaignSeller.create({
+          data: {
+            campaignId: campaign.id,
+            name,
+            code,
+            isActive: true,
+          },
+        });
+
+        return {
+          ok: true,
+          data: {
+            id: created.id,
+            name: created.name,
+            code: created.code,
+            isActive: created.isActive,
+            paidOrdersCount: 0,
+            paidNumbersCount: 0,
+            paidRevenueCents: 0,
+            createdAt: created.createdAt.toISOString(),
+          },
+        };
+      } catch (error) {
+        if (isUniqueConstraintViolation(error)) {
+          return fail({
+            code: "SELLER_CODE_EXISTS",
+            message: `Já existe um vendedor com o código "${code}" nesta Campanha.`,
+          });
+        }
+        throw error;
+      }
+    },
+
+    async deleteCampaignSeller(
+      actorOrganizerId: string,
+      campaignId: string,
+      sellerId: string,
+    ): Promise<CoreResult<{ removed: true }>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedCampaignId = typeof campaignId === "string" ? campaignId.trim() : "";
+      const normalizedSellerId = typeof sellerId === "string" ? sellerId.trim() : "";
+      const campaign = normalizedCampaignId
+        ? await prisma.campaign.findUnique({
+            where: { id: normalizedCampaignId },
+            select: { id: true, organizationId: true },
+          })
+        : null;
+      if (!campaign) {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      const canEdit = await canActorEditCampaign(actorResult.data, campaign);
+      if (!canEdit) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem permissão para remover vendedores desta Campanha.",
+        });
+      }
+
+      const existing = normalizedSellerId
+        ? await prisma.campaignSeller.findFirst({
+            where: { id: normalizedSellerId, campaignId: campaign.id },
+            select: { id: true },
+          })
+        : null;
+      if (!existing) {
+        return fail({
+          code: "SELLER_NOT_FOUND",
+          message: "Vendedor não encontrado.",
+        });
+      }
+
+      await prisma.campaignSeller.delete({
+        where: { id: existing.id },
+      });
+
+      return { ok: true, data: { removed: true } };
+    },
+
     async changeOrganizerPassword(
       actorOrganizerId: string,
       input: ChangeOrganizerPasswordInput,
@@ -3587,6 +3916,12 @@ export function createCore(deps: CoreDependencies): Core {
                 sortOrder,
               })),
             },
+            combos: {
+              create: data.combos.map((combo) => ({
+                quantity: combo.quantity,
+                totalPriceCents: combo.totalPriceCents,
+              })),
+            },
           },
           include: ORGANIZER_CAMPAIGN_INCLUDE,
         });
@@ -3733,6 +4068,17 @@ export function createCore(deps: CoreDependencies): Core {
                   sortOrder,
                 })),
               },
+              ...(input.combos !== undefined
+                ? {
+                    combos: {
+                      deleteMany: {},
+                      create: data.combos.map((combo) => ({
+                        quantity: combo.quantity,
+                        totalPriceCents: combo.totalPriceCents,
+                      })),
+                    },
+                  }
+                : {}),
             },
             include: ORGANIZER_CAMPAIGN_INCLUDE,
           });

@@ -110,6 +110,15 @@ export function CampaignEditorForm({
   const [goalReais, setGoalReais] = useState(
     initialCampaign?.goalCents ? formatCentsAsInput(initialCampaign.goalCents) : "",
   );
+  const [showSellerRanking, setShowSellerRanking] = useState<boolean>(
+    initialCampaign?.showSellerRanking ?? false,
+  );
+  const [combos, setCombos] = useState<Array<{ quantity: string; priceReais: string }>>(
+    initialCampaign?.combos.map((combo) => ({
+      quantity: String(combo.quantity),
+      priceReais: formatCentsAsInput(combo.totalPriceCents),
+    })) ?? [],
+  );
   const [pixKey, setPixKey] = useState(initialCampaign?.pixKey ?? "");
   const [pixReceiverName, setPixReceiverName] = useState(
     initialCampaign?.pixReceiverName ?? "",
@@ -318,6 +327,13 @@ export function CampaignEditorForm({
           cardMaxInstallments: Number.parseInt(cardMaxInstallments, 10),
           cardFeeBasisPoints: parsePercentToBasisPoints(cardFeePercent),
           goalCents: parsedGoalCents,
+          showSellerRanking,
+          combos: combos
+            .filter((c) => c.quantity.trim() !== "" || c.priceReais.trim() !== "")
+            .map((c) => ({
+              quantity: Number.parseInt(c.quantity, 10),
+              totalPriceCents: parseReaisToCents(c.priceReais),
+            })),
           coverImageUrl: coverImageUrl.trim() || null,
           pixKey: pixKey.trim() || null,
           pixReceiverName: pixReceiverName.trim() || null,
@@ -663,6 +679,93 @@ export function CampaignEditorForm({
               placeholder="Ex.: 5000,00 (deixe em branco se não houver meta)"
               className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
             />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[#122620]">
+              <input
+                type="checkbox"
+                checked={showSellerRanking}
+                onChange={(event) => setShowSellerRanking(event.target.checked)}
+                className="h-4 w-4 rounded border-[#CBD5E1] accent-[#166534]"
+              />
+              <span>
+                Exibir ranking público de vendedores na página da campanha
+              </span>
+            </label>
+          </div>
+
+          <div className="sm:col-span-2 rounded-xl border border-[#E2E8E2] bg-[#F8F9F6] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[#122620]">
+                  Combos e descontos progressivos (opcional)
+                </h3>
+                <p className="text-xs text-[#4B5D56]">
+                  Ex.: 5 números por R$ 80,00. O sistema aplica automaticamente o melhor
+                  preço no carrinho.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setCombos((prev) => [...prev, { quantity: "5", priceReais: "" }])
+                }
+                className="rounded-lg border border-[#146C43]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#146C43] hover:bg-[#E6F4EC]"
+              >
+                + Adicionar combo
+              </button>
+            </div>
+
+            {combos.length > 0 ? (
+              <div className="mt-3 space-y-2">
+                {combos.map((combo, index) => (
+                  <div key={index} className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      min={2}
+                      value={combo.quantity}
+                      onChange={(event) =>
+                        setCombos((prev) =>
+                          prev.map((item, idx) =>
+                            idx === index
+                              ? { ...item, quantity: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                      placeholder="Qtd (ex.: 5)"
+                      className="w-28 rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
+                    />
+                    <span className="text-xs text-[#4B5D56]">números por R$</span>
+                    <input
+                      type="text"
+                      value={combo.priceReais}
+                      onChange={(event) =>
+                        setCombos((prev) =>
+                          prev.map((item, idx) =>
+                            idx === index
+                              ? { ...item, priceReais: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                      placeholder="80,00"
+                      className="w-32 rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCombos((prev) => prev.filter((_, idx) => idx !== index))
+                      }
+                      className="rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                    >
+                      Remover
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
       </section>

@@ -169,6 +169,42 @@ export default async function CampaignDetailPage(props: {
                 <h2 className="font-semibold text-[#0F231B]">Regra do sorteio</h2>
                 <p className="mt-1.5 whitespace-pre-line">{campaign.drawRule}</p>
               </div>
+              {campaign.combos.length > 0 ? (
+                <div className="border-t border-[#DCE3DC] pt-4">
+                  <h2 className="font-semibold text-[#0F231B]">Combos promocionais</h2>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {campaign.combos.map((combo) => (
+                      <span
+                        key={combo.id}
+                        className="inline-flex items-center rounded-xl border border-[#146C43]/25 bg-[#E6F4EC] px-3 py-1.5 text-xs font-semibold text-[#0F5434]"
+                      >
+                        {combo.quantity} números por {formatCurrencyBrl(combo.totalPriceCents)}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {campaign.showSellerRanking && campaign.sellerRanking.length > 0 ? (
+                <div className="border-t border-[#DCE3DC] pt-4">
+                  <h2 className="font-semibold text-[#0F231B]">Ranking de vendedores</h2>
+                  <ol className="mt-2 space-y-1.5">
+                    {campaign.sellerRanking.map((seller, idx) => (
+                      <li
+                        key={seller.code}
+                        className="flex items-center justify-between rounded-lg bg-[#F8F9F6] px-3 py-1.5 text-xs"
+                      >
+                        <span className="font-medium text-[#0F231B]">
+                          {idx + 1}. {seller.name}
+                        </span>
+                        <span className="font-semibold text-[#146C43]">
+                          {seller.paidNumbersCount}{" "}
+                          {seller.paidNumbersCount === 1 ? "número" : "números"}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -189,6 +225,7 @@ export default async function CampaignDetailPage(props: {
         initialCounters={campaign.counters}
         initialNumbers={campaign.numbers}
         initialWinner={campaign.winner}
+        combos={campaign.combos}
       />
     </main>
   );

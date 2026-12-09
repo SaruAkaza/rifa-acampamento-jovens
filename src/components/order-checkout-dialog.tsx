@@ -22,6 +22,7 @@ interface OrderCheckoutDialogProps {
   acceptsCard: boolean;
   cardFeeBasisPoints: number;
   cardMaxInstallments: number;
+  sellerCode?: string | null;
   onClose: () => void;
   onSuccess: (order: PublicOrderDetail) => void;
   onUnavailableConflict: (unavailableNumbers: number[], conflictMessage: string) => void;
@@ -38,6 +39,7 @@ export function OrderCheckoutDialog({
   acceptsCard,
   cardFeeBasisPoints,
   cardMaxInstallments,
+  sellerCode,
   onClose,
   onSuccess,
   onUnavailableConflict,
@@ -113,6 +115,7 @@ export function OrderCheckoutDialog({
             participantWhatsapp,
             participantEmail: participantEmail.trim() || null,
             paymentMethod: effectiveMethod,
+            sellerCode: sellerCode || null,
           }),
         },
       );

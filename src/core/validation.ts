@@ -1,5 +1,6 @@
 import type {
   AutomaticPixProvider,
+  CampaignComboInput,
   CampaignImageInput,
   CampaignMutationInput,
   CampaignStatus,
@@ -264,6 +265,8 @@ export interface ValidatedCampaignData {
   cardFeeBasisPoints: number;
   cardMaxInstallments: number;
   goalCents: number | null;
+  showSellerRanking: boolean;
+  combos: CampaignComboInput[];
   coverImageUrl: string | null;
   pixKey: string | null;
   pixReceiverName: string | null;
@@ -532,6 +535,44 @@ export function validateCampaignInput(
     }
   }
 
+  const rawCombos = Array.isArray(input.combos) ? input.combos : [];
+  const validatedCombos: CampaignComboInput[] = [];
+  const seenComboQuantities = new Set<number>();
+  for (const combo of rawCombos) {
+    const qty = typeof combo?.quantity === "number" ? combo.quantity : Number.NaN;
+    const price =
+      typeof combo?.totalPriceCents === "number" ? combo.totalPriceCents : Number.NaN;
+    if (
+      !Number.isInteger(qty) ||
+      qty < 2 ||
+      qty > input.maxNumbersPerOrder ||
+      !Number.isInteger(price) ||
+      price <= 0 ||
+      price >= qty * input.unitPriceCents
+    ) {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_CAMPAIGN_COMBO",
+          message:
+            "Cada combo deve ter quantidade entre 2 e o máximo por pedido, com valor promocional menor que o preço normal.",
+        },
+      };
+    }
+    if (seenComboQuantities.has(qty)) {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_CAMPAIGN_COMBO",
+          message: `Não repita a mesma quantidade (${qty} números) em mais de um combo.`,
+        },
+      };
+    }
+    seenComboQuantities.add(qty);
+    validatedCombos.push({ quantity: qty, totalPriceCents: price });
+  }
+  validatedCombos.sort((a, b) => a.quantity - b.quantity);
+
   return {
     ok: true,
     data: {
@@ -552,6 +593,8 @@ export function validateCampaignInput(
       cardFeeBasisPoints,
       cardMaxInstallments,
       goalCents,
+      showSellerRanking: Boolean(input.showSellerRanking),
+      combos: validatedCombos,
       coverImageUrl,
       pixKey,
       pixReceiverName,

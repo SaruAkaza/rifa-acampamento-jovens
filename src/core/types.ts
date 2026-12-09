@@ -125,6 +125,34 @@ export interface CampaignWinnerResult {
   winner: OrganizerCampaignWinner;
 }
 
+export interface CampaignComboItem {
+  id: string;
+  quantity: number;
+  totalPriceCents: number;
+}
+
+export interface CampaignComboInput {
+  quantity: number;
+  totalPriceCents: number;
+}
+
+export interface CampaignSellerItem {
+  id: string;
+  name: string;
+  code: string;
+  isActive: boolean;
+  paidOrdersCount: number;
+  paidNumbersCount: number;
+  paidRevenueCents: number;
+  createdAt: string;
+}
+
+export interface PublicCampaignSellerRankingItem {
+  name: string;
+  code: string;
+  paidNumbersCount: number;
+}
+
 export interface PublicCampaignImage {
   id: string;
   url: string;
@@ -180,6 +208,9 @@ export interface PublicCampaignDetail {
   acceptsCard: boolean;
   cardFeeBasisPoints: number;
   cardMaxInstallments: number;
+  showSellerRanking: boolean;
+  combos: CampaignComboItem[];
+  sellerRanking: PublicCampaignSellerRankingItem[];
   organization: PublicOrganizationSummary | null;
   images: PublicCampaignImage[];
   counters: CampaignCounters;
@@ -198,6 +229,8 @@ export interface SelectionSummary {
   unitPriceCents: number;
   maxNumbersPerOrder: number;
   quantity: number;
+  regularTotalCents: number;
+  discountCents: number;
   totalCents: number;
   selectedNumbers: SelectedNumberItem[];
 }
@@ -224,6 +257,7 @@ export interface CreateOrderInput {
   participantWhatsapp: string;
   participantEmail?: string | null;
   paymentMethod: PaymentMethod;
+  sellerCode?: string | null;
   returnBaseUrl?: string | null;
 }
 
@@ -355,6 +389,8 @@ export interface OrganizerCampaignDetail {
   cardFeeBasisPoints: number;
   cardMaxInstallments: number;
   goalCents: number | null;
+  showSellerRanking: boolean;
+  combos: CampaignComboItem[];
   pixKey: string | null;
   pixReceiverName: string | null;
   pixReceiverCity: string | null;
@@ -387,6 +423,8 @@ export interface CampaignMutationInput {
   cardFeeBasisPoints?: number;
   cardMaxInstallments?: number;
   goalCents?: number | null;
+  showSellerRanking?: boolean;
+  combos?: CampaignComboInput[];
   coverImageUrl?: string | null;
   pixKey?: string | null;
   pixReceiverName?: string | null;
@@ -428,6 +466,10 @@ export type CoreErrorCode =
   | "INVALID_CAMPAIGN_SLUG"
   | "CAMPAIGN_SLUG_EXISTS"
   | "INVALID_CAMPAIGN_IMAGE"
+  | "INVALID_CAMPAIGN_COMBO"
+  | "INVALID_SELLER_DATA"
+  | "SELLER_CODE_EXISTS"
+  | "SELLER_NOT_FOUND"
   | "INVALID_PIX_CONFIG"
   | "INVALID_TOTAL_NUMBERS_REDUCTION"
   | "ORDER_NOT_FOUND"
@@ -812,6 +854,20 @@ export interface Core {
     actorOrganizerId: string,
     campaignId: string,
     organizerId: string,
+  ): Promise<CoreResult<{ removed: true }>>;
+  listCampaignSellers(
+    actorOrganizerId: string,
+    campaignId: string,
+  ): Promise<CoreResult<CampaignSellerItem[]>>;
+  createCampaignSeller(
+    actorOrganizerId: string,
+    campaignId: string,
+    input: { name: string; code?: string | null },
+  ): Promise<CoreResult<CampaignSellerItem>>;
+  deleteCampaignSeller(
+    actorOrganizerId: string,
+    campaignId: string,
+    sellerId: string,
   ): Promise<CoreResult<{ removed: true }>>;
   listOrganizerCampaigns(
     actorOrganizerId: string,

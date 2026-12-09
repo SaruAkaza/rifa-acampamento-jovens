@@ -98,3 +98,54 @@ export function formatBasisPointsPercent(basisPoints: number): string {
   }
   return `${percent.toFixed(2).replace(/0+$/, "").replace(".", ",")}%`;
 }
+
+/**
+ * Calcula o menor valor possível para `quantity` números considerando os combos
+ * configurados na campanha (programação dinâmica), nunca ultrapassando o valor regular.
+ */
+export function calculateComboPricing(
+  quantity: number,
+  unitPriceCents: number,
+  combos: ReadonlyArray<{ quantity: number; totalPriceCents: number }>,
+): { regularTotalCents: number; discountCents: number; totalCents: number } {
+  if (!Number.isInteger(quantity) || quantity <= 0 || unitPriceCents <= 0) {
+    return { regularTotalCents: 0, discountCents: 0, totalCents: 0 };
+  }
+
+  const regularTotalCents = quantity * unitPriceCents;
+  const validCombos = combos.filter(
+    (c) =>
+      Number.isInteger(c.quantity) &&
+      c.quantity >= 2 &&
+      c.quantity <= quantity &&
+      Number.isInteger(c.totalPriceCents) &&
+      c.totalPriceCents > 0 &&
+      c.totalPriceCents < c.quantity * unitPriceCents,
+  );
+
+  if (validCombos.length === 0) {
+    return { regularTotalCents, discountCents: 0, totalCents: regularTotalCents };
+  }
+
+  const dp = new Array<number>(quantity + 1);
+  dp[0] = 0;
+  for (let i = 1; i <= quantity; i += 1) {
+    let best = dp[i - 1] + unitPriceCents;
+    for (const combo of validCombos) {
+      if (i >= combo.quantity) {
+        const candidate = dp[i - combo.quantity] + combo.totalPriceCents;
+        if (candidate < best) {
+          best = candidate;
+        }
+      }
+    }
+    dp[i] = best;
+  }
+
+  const totalCents = Math.min(regularTotalCents, dp[quantity]);
+  return {
+    regularTotalCents,
+    discountCents: regularTotalCents - totalCents,
+    totalCents,
+  };
+}
