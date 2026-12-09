@@ -1616,6 +1616,8 @@ export function createCore(deps: CoreDependencies): Core {
       description: string;
       logoUrl: string | null;
       primaryColor: string | null;
+      planName: string;
+      maxActiveCampaigns: number | null;
       isActive: boolean;
       createdAt: Date;
       updatedAt: Date;
@@ -1646,6 +1648,8 @@ export function createCore(deps: CoreDependencies): Core {
       description: org.description,
       logoUrl: org.logoUrl,
       primaryColor: org.primaryColor,
+      planName: org.planName,
+      maxActiveCampaigns: org.maxActiveCampaigns,
       isActive: org.isActive,
       campaignsCount: org._count.campaigns,
       membersCount: visibleMembers.length,
@@ -3052,6 +3056,16 @@ export function createCore(deps: CoreDependencies): Core {
       if (!colorResult.ok) {
         return fail(colorResult.error);
       }
+      const planName =
+        typeof input.planName === "string" && input.planName.trim()
+          ? input.planName.trim().toUpperCase().slice(0, 30)
+          : "FREE";
+      const maxActiveCampaigns =
+        typeof input.maxActiveCampaigns === "number" &&
+        Number.isInteger(input.maxActiveCampaigns) &&
+        input.maxActiveCampaigns > 0
+          ? input.maxActiveCampaigns
+          : null;
       const isActive = input.isActive !== false;
       const masterOrganizerId =
         typeof input.masterOrganizerId === "string" && input.masterOrganizerId.trim()
@@ -3092,6 +3106,8 @@ export function createCore(deps: CoreDependencies): Core {
             description,
             logoUrl,
             primaryColor: colorResult.value,
+            planName,
+            maxActiveCampaigns,
             isActive,
             ...(masterOrganizerId
               ? {
@@ -3137,7 +3153,12 @@ export function createCore(deps: CoreDependencies): Core {
       const existing = normalizedOrgId
         ? await prisma.organization.findUnique({
             where: { id: normalizedOrgId },
-            select: { id: true, isActive: true },
+            select: {
+              id: true,
+              isActive: true,
+              planName: true,
+              maxActiveCampaigns: true,
+            },
           })
         : null;
       if (!existing) {
@@ -3170,6 +3191,21 @@ export function createCore(deps: CoreDependencies): Core {
         actor.isSuperAdmin && typeof input.isActive === "boolean"
           ? input.isActive
           : existing.isActive;
+      const planName =
+        actor.isSuperAdmin &&
+        typeof input.planName === "string" &&
+        input.planName.trim()
+          ? input.planName.trim().toUpperCase().slice(0, 30)
+          : existing.planName;
+      const maxActiveCampaigns = actor.isSuperAdmin
+        ? input.maxActiveCampaigns === null
+          ? null
+          : typeof input.maxActiveCampaigns === "number" &&
+              Number.isInteger(input.maxActiveCampaigns) &&
+              input.maxActiveCampaigns > 0
+            ? input.maxActiveCampaigns
+            : existing.maxActiveCampaigns
+        : existing.maxActiveCampaigns;
 
       if (name.length < 2) {
         return fail({
@@ -3193,6 +3229,8 @@ export function createCore(deps: CoreDependencies): Core {
             description,
             logoUrl,
             primaryColor: colorResult.value,
+            planName,
+            maxActiveCampaigns,
             isActive,
           },
           include: ORGANIZATION_DETAIL_INCLUDE,
@@ -3941,7 +3979,7 @@ export function createCore(deps: CoreDependencies): Core {
 
       const orgExists = await prisma.organization.findUnique({
         where: { id: organizationId },
-        select: { id: true },
+        select: { id: true, name: true, planName: true, maxActiveCampaigns: true },
       });
       if (!orgExists) {
         return fail({
@@ -3955,6 +3993,18 @@ export function createCore(deps: CoreDependencies): Core {
         return fail(validated.error);
       }
       const data = validated.data;
+
+      if (data.status === "ACTIVE" && orgExists.maxActiveCampaigns !== null) {
+        const activeCount = await prisma.campaign.count({
+          where: { organizationId: orgExists.id, status: "ACTIVE" },
+        });
+        if (activeCount >= orgExists.maxActiveCampaigns) {
+          return fail({
+            code: "ORGANIZATION_CAMPAIGN_LIMIT_REACHED",
+            message: `O plano ${orgExists.planName} da organização "${orgExists.name}" permite no máximo ${orgExists.maxActiveCampaigns} campanha(s) ativa(s) simultaneamente.`,
+          });
+        }
+      }
 
       const existingSlug = await prisma.campaign.findUnique({
         where: { slug: data.slug },
@@ -4081,6 +4131,28 @@ export function createCore(deps: CoreDependencies): Core {
             return fail<OrganizerCampaignDetail>(validated.error);
           }
           const data = validated.data;
+
+          if (data.status === "ACTIVE" && nextOrganizationId) {
+            const targetOrgPlan = await tx.organization.findUnique({
+              where: { id: nextOrganizationId },
+              select: { id: true, name: true, planName: true, maxActiveCampaigns: true },
+            });
+            if (targetOrgPlan && targetOrgPlan.maxActiveCampaigns !== null) {
+              const activeCount = await tx.campaign.count({
+                where: {
+                  organizationId: targetOrgPlan.id,
+                  status: "ACTIVE",
+                  NOT: { id: campaignId },
+                },
+              });
+              if (activeCount >= targetOrgPlan.maxActiveCampaigns) {
+                return fail<OrganizerCampaignDetail>({
+                  code: "ORGANIZATION_CAMPAIGN_LIMIT_REACHED",
+                  message: `O plano ${targetOrgPlan.planName} da organização "${targetOrgPlan.name}" permite no máximo ${targetOrgPlan.maxActiveCampaigns} campanha(s) ativa(s) simultaneamente.`,
+                });
+              }
+            }
+          }
 
           const slugConflict = await tx.campaign.findFirst({
             where: {

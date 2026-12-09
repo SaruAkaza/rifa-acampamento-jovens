@@ -26,9 +26,11 @@ model Organization {
   slug         String               @unique
   name         String
   description  String               @default("")
-  logoUrl      String?
-  primaryColor String?
-  isActive     Boolean              @default(true)
+  logoUrl            String?
+  primaryColor       String?
+  planName           String               @default("FREE")
+  maxActiveCampaigns Int?
+  isActive           Boolean              @default(true)
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
   campaigns   Campaign[]

@@ -48,6 +48,8 @@ export interface OrganizationDetail {
   description: string;
   logoUrl: string | null;
   primaryColor: string | null;
+  planName: string;
+  maxActiveCampaigns: number | null;
   isActive: boolean;
   campaignsCount: number;
   membersCount: number;
@@ -62,6 +64,8 @@ export interface OrganizationMutationInput {
   description?: string | null;
   logoUrl?: string | null;
   primaryColor?: string | null;
+  planName?: string | null;
+  maxActiveCampaigns?: number | null;
   isActive?: boolean;
   masterOrganizerId?: string | null;
 }
@@ -462,6 +466,7 @@ export type CoreErrorCode =
   | "ORGANIZER_NOT_FOUND"
   | "ORGANIZATION_NOT_FOUND"
   | "ORGANIZATION_SLUG_EXISTS"
+  | "ORGANIZATION_CAMPAIGN_LIMIT_REACHED"
   | "INVALID_ORGANIZATION_DATA"
   | "INVALID_ORGANIZATION_SLUG"
   | "INVALID_ROLE"

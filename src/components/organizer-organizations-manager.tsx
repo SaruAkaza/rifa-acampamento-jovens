@@ -29,6 +29,8 @@ export function OrganizerOrganizationsManager({
   const [description, setDescription] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [primaryColor, setPrimaryColor] = useState("#146C43");
+  const [planName, setPlanName] = useState("FREE");
+  const [maxActiveCampaigns, setMaxActiveCampaigns] = useState("");
   const [masterOrganizerId, setMasterOrganizerId] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -41,6 +43,8 @@ export function OrganizerOrganizationsManager({
     description: string;
     logoUrl: string;
     primaryColor: string;
+    planName: string;
+    maxActiveCampaigns: string;
   } | null>(null);
   const [savingBrand, setSavingBrand] = useState(false);
 
@@ -75,6 +79,10 @@ export function OrganizerOrganizationsManager({
           description,
           logoUrl: logoUrl.trim() || null,
           primaryColor: primaryColor.trim() || null,
+          planName: planName.trim() || "FREE",
+          maxActiveCampaigns: maxActiveCampaigns.trim()
+            ? Number.parseInt(maxActiveCampaigns, 10)
+            : null,
           masterOrganizerId: masterOrganizerId || null,
         }),
       });
@@ -99,6 +107,8 @@ export function OrganizerOrganizationsManager({
       setDescription("");
       setLogoUrl("");
       setPrimaryColor("#146C43");
+      setPlanName("FREE");
+      setMaxActiveCampaigns("");
       setMasterOrganizerId("");
       setCreateSuccess(`Organização "${created.name}" criada com sucesso.`);
     } catch {
@@ -230,6 +240,9 @@ export function OrganizerOrganizationsManager({
       description: org.description,
       logoUrl: org.logoUrl ?? "",
       primaryColor: org.primaryColor ?? "#146C43",
+      planName: org.planName,
+      maxActiveCampaigns:
+        org.maxActiveCampaigns !== null ? String(org.maxActiveCampaigns) : "",
     });
   }
 
@@ -252,6 +265,14 @@ export function OrganizerOrganizationsManager({
           description: editDraft.description,
           logoUrl: editDraft.logoUrl.trim() || null,
           primaryColor: editDraft.primaryColor.trim() || null,
+          ...(currentOrganizer.isSuperAdmin
+            ? {
+                planName: editDraft.planName.trim() || "FREE",
+                maxActiveCampaigns: editDraft.maxActiveCampaigns.trim()
+                  ? Number.parseInt(editDraft.maxActiveCampaigns, 10)
+                  : null,
+              }
+            : {}),
         }),
       });
       const payload = (await response.json().catch(() => null)) as {
@@ -431,6 +452,43 @@ export function OrganizerOrganizationsManager({
 
             <div>
               <label
+                htmlFor="org-plan"
+                className="mb-1.5 block text-sm font-medium text-[#122620]"
+              >
+                Plano da Organização
+              </label>
+              <select
+                id="org-plan"
+                value={planName}
+                onChange={(event) => setPlanName(event.target.value)}
+                className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+              >
+                <option value="FREE">FREE</option>
+                <option value="PRO">PRO</option>
+                <option value="ENTERPRISE">ENTERPRISE</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="org-max-campaigns"
+                className="mb-1.5 block text-sm font-medium text-[#122620]"
+              >
+                Limite de campanhas ativas (vazio = ilimitado)
+              </label>
+              <input
+                id="org-max-campaigns"
+                type="number"
+                min={1}
+                value={maxActiveCampaigns}
+                onChange={(event) => setMaxActiveCampaigns(event.target.value)}
+                placeholder="Ilimitado"
+                className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+              />
+            </div>
+
+            <div>
+              <label
                 htmlFor="org-master"
                 className="mb-1.5 block text-sm font-medium text-[#122620]"
               >
@@ -500,6 +558,12 @@ export function OrganizerOrganizationsManager({
                       <span className="rounded-full border border-[#DCE3DC] bg-[#F4F6F3] px-2.5 py-0.5 text-xs font-medium text-[#4C6057]">
                         {org.campaignsCount}{" "}
                         {org.campaignsCount === 1 ? "campanha" : "campanhas"}
+                      </span>
+                      <span className="rounded-full border border-[#146C43]/25 bg-[#E6F4EC] px-2.5 py-0.5 text-xs font-semibold text-[#0F5434]">
+                        Plano {org.planName}
+                        {org.maxActiveCampaigns !== null
+                          ? ` (máx. ${org.maxActiveCampaigns} ativas)`
+                          : " (ilimitado)"}
                       </span>
                     </div>
                     {org.description ? (
@@ -584,6 +648,34 @@ export function OrganizerOrganizationsManager({
                         className="flex-1 rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs font-mono text-[#122620]"
                       />
                     </div>
+                    {currentOrganizer.isSuperAdmin ? (
+                      <>
+                        <select
+                          value={editDraft.planName}
+                          onChange={(e) =>
+                            setEditDraft({ ...editDraft, planName: e.target.value })
+                          }
+                          className="rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
+                        >
+                          <option value="FREE">Plano FREE</option>
+                          <option value="PRO">Plano PRO</option>
+                          <option value="ENTERPRISE">Plano ENTERPRISE</option>
+                        </select>
+                        <input
+                          type="number"
+                          min={1}
+                          value={editDraft.maxActiveCampaigns}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              maxActiveCampaigns: e.target.value,
+                            })
+                          }
+                          placeholder="Limite de campanhas ativas (vazio = ilimitado)"
+                          className="rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
+                        />
+                      </>
+                    ) : null}
                   </div>
                   <div className="flex justify-end gap-2">
                     <button

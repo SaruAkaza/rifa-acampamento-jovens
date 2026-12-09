@@ -104,8 +104,16 @@ export default function RootLayout({
         </header>
         <div className="flex-1">{children}</div>
         <footer className="border-t border-[#DCE3DC] bg-white">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-[#4C6057] sm:px-6">
-            <span>{APP_NAME}</span>
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-[#4C6057] sm:px-6">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="font-semibold text-[#0F231B]">{APP_NAME}</span>
+              <Link href="/termos" className="hover:text-[#146C43] hover:underline">
+                Termos de Uso
+              </Link>
+              <Link href="/privacidade" className="hover:text-[#146C43] hover:underline">
+                Privacidade (LGPD)
+              </Link>
+            </div>
             <span>
               Desenvolvido por{" "}
               <a

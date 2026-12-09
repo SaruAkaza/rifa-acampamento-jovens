@@ -38,6 +38,8 @@ export async function POST(request: Request) {
       description?: unknown;
       logoUrl?: unknown;
       primaryColor?: unknown;
+      planName?: unknown;
+      maxActiveCampaigns?: unknown;
       isActive?: unknown;
       masterOrganizerId?: unknown;
     } | null;
@@ -53,6 +55,9 @@ export async function POST(request: Request) {
       description: typeof body.description === "string" ? body.description : "",
       logoUrl: typeof body.logoUrl === "string" ? body.logoUrl : null,
       primaryColor: typeof body.primaryColor === "string" ? body.primaryColor : null,
+      planName: typeof body.planName === "string" ? body.planName : null,
+      maxActiveCampaigns:
+        typeof body.maxActiveCampaigns === "number" ? body.maxActiveCampaigns : null,
       isActive: typeof body.isActive === "boolean" ? body.isActive : true,
       masterOrganizerId:
         typeof body.masterOrganizerId === "string" ? body.masterOrganizerId : null,

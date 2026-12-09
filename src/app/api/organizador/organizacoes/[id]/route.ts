@@ -24,6 +24,8 @@ export async function PUT(
       description?: unknown;
       logoUrl?: unknown;
       primaryColor?: unknown;
+      planName?: unknown;
+      maxActiveCampaigns?: unknown;
       isActive?: unknown;
     } | null;
 
@@ -38,6 +40,11 @@ export async function PUT(
       description: typeof body.description === "string" ? body.description : "",
       logoUrl: typeof body.logoUrl === "string" ? body.logoUrl : null,
       primaryColor: typeof body.primaryColor === "string" ? body.primaryColor : null,
+      planName: typeof body.planName === "string" ? body.planName : undefined,
+      maxActiveCampaigns:
+        body.maxActiveCampaigns === null || typeof body.maxActiveCampaigns === "number"
+          ? body.maxActiveCampaigns
+          : undefined,
       isActive: typeof body.isActive === "boolean" ? body.isActive : undefined,
     });
 
