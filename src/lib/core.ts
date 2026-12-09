@@ -75,7 +75,7 @@ function buildPixGateway(environment: CoreEnvironment) {
     },
     fallbackPayerEmail:
       process.env.MERCADO_PAGO_FALLBACK_PAYER_EMAIL?.trim() ||
-      "participante@acao-entre-amigos.local",
+      "participante@sorteiae.com.br",
   });
 }
 
