@@ -12,6 +12,7 @@ import {
   type WhatsappDeliveryStatus,
 } from "@/core/client";
 import { OrganizerCampaignDrawCard } from "./organizer-campaign-draw-card";
+import { CampaignSellersPodium } from "./campaign-sellers-podium";
 import { PAYMENT_METHOD_LABEL } from "@/lib/order-presentation";
 
 const ORDER_STATUS_META: Record<OrderStatus, { label: string; className: string }> = {
@@ -352,6 +353,12 @@ export function OrganizerCampaignOrdersPanel({
       <OrganizerCampaignDrawCard
         campaign={panel.campaign}
         onWinnerUpdated={() => void fetchPanel(filters)}
+      />
+
+      <CampaignSellersPodium
+        campaignId={panel.campaign.id}
+        canEdit={panel.campaign.canEdit}
+        sellers={panel.sellers}
       />
 
       {/* Busca e filtros */}

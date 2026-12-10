@@ -3666,7 +3666,13 @@ export function createCore(deps: CoreDependencies): Core {
         if (b.paidNumbersCount !== a.paidNumbersCount) {
           return b.paidNumbersCount - a.paidNumbersCount;
         }
-        return a.name.localeCompare(b.name, "pt-BR");
+        if (b.paidRevenueCents !== a.paidRevenueCents) {
+          return b.paidRevenueCents - a.paidRevenueCents;
+        }
+        if (b.paidOrdersCount !== a.paidOrdersCount) {
+          return b.paidOrdersCount - a.paidOrdersCount;
+        }
+        return a.createdAt.localeCompare(b.createdAt);
       });
 
       return { ok: true, data: items };
