@@ -1,0 +1,1235 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Bricolage Grotesque";
+      src: url("assets/fonts/237112afbd3190a4-s.woff2") format("woff2");
+      font-weight: 600 800;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "DM Sans";
+      src: url("assets/fonts/13971731025ec697-s.p.woff2") format("woff2");
+      font-weight: 400 700;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "JetBrains Mono";
+      src: url("assets/fonts/558ca1a6aa3cb55e-s.p.woff2") format("woff2");
+      font-weight: 500 700;
+      font-style: normal;
+    }
+
+    #root {
+      position: absolute;
+      inset: 0;
+      font-family: "DM Sans", sans-serif;
+      color: #0f231b;
+    }
+
+    .safe-stage {
+      position: absolute;
+      left: 120px;
+      top: 320px;
+      width: 660px;
+      height: 920px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Fixed headline slot above the continuous phone */
+    .headline-slot {
+      position: relative;
+      height: 54px;
+    }
+
+    .step-title {
+      position: absolute;
+      left: 0;
+      top: 0;
+      right: 0;
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-size: 42px;
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+      color: #0f231b;
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .step-title .accent {
+      color: var(--brandGreen, #146c43);
+    }
+
+    /* Single persistent smartphone bezel */
+    .phone-bezel {
+      flex: 1;
+      background: #0f231b;
+      border-radius: 42px;
+      padding: 10px;
+      box-shadow: 0 26px 56px rgba(15, 35, 27, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      flex: 1;
+      background: #f4f6f3;
+      border-radius: 34px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Screen layers inside the persistent phone */
+    .screen-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 1. WhatsApp Group Screen */
+    #scr-wa-group {
+      background: #efeae2;
+      z-index: 1;
+    }
+
+    .wa-header {
+      background: #075e54;
+      color: #ffffff;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .wa-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #146c43;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-weight: 800;
+      font-size: 28px;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .wa-gname {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .wa-chat {
+      flex: 1;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .wa-bubble {
+      background: #ffffff;
+      border-radius: 18px 18px 18px 4px;
+      padding: 14px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+    }
+
+    .wa-sender {
+      font-size: 28px;
+      font-weight: 700;
+      color: #146c43;
+      margin-bottom: 8px;
+    }
+
+    .wa-link-card {
+      background: #f4f6f3;
+      border: 1px solid #dce3dc;
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .wa-link-img {
+      width: 100%;
+      height: 210px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .wa-link-meta {
+      padding: 12px 14px;
+    }
+
+    .wa-link-title {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-size: 29px;
+      font-weight: 700;
+      color: #0f231b;
+    }
+
+    .wa-link-url {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      color: #4c6057;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wa-msg {
+      font-size: 28px;
+      line-height: 1.3;
+      color: #111b21;
+    }
+
+    .wa-cta-link {
+      color: #027eb5;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    /* 2. Sorteiaê Continuous Scrollable Page */
+    #scr-app {
+      background: #f4f6f3;
+      z-index: 2;
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .app-nav {
+      background: #ffffff;
+      border-bottom: 1px solid #dce3dc;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 4;
+      flex-shrink: 0;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-so {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: #146c43;
+      color: #ffffff;
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-weight: 800;
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-weight: 800;
+      font-size: 30px;
+      color: #0f231b;
+    }
+
+    .price-pill {
+      background: #e6f4ec;
+      border: 1px solid #b8c7bc;
+      border-radius: 12px;
+      padding: 6px 14px;
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 28px;
+      color: #146c43;
+    }
+
+    .app-viewport {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .app-scroll-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .hero-media {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid #dce3dc;
+      height: 220px;
+      background: #0f231b;
+    }
+
+    .hero-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .play-badge {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(15, 35, 27, 0.78);
+      border: 3px solid #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+    }
+
+    .camp-title {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-size: 34px;
+      font-weight: 800;
+      color: #0f231b;
+      line-height: 1.12;
+    }
+
+    .prize-panel {
+      background: #fef3c7;
+      border: 2px solid #f59e0b;
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .prize-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .prize-heading {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-size: 30px;
+      font-weight: 800;
+    }
+
+    .prize-rank {
+      background: #ffffff;
+      border: 1px solid #c26a0a;
+      color: #c26a0a;
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .prize-photos {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .prize-photo {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 2px solid #ffffff;
+    }
+
+    .prize-desc {
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+
+    .grid-section {
+      background: #ffffff;
+      border: 2px solid #dce3dc;
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .grid-heading {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-size: 30px;
+      font-weight: 800;
+    }
+
+    .numbers-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .num-btn {
+      height: 80px;
+      border-radius: 14px;
+      border: 2px solid #dce3dc;
+      background: #ffffff;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 32px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #0f231b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .num-btn.paid {
+      background: #eef2f6;
+      border-color: #e2e8f0;
+      color: #64748b;
+    }
+
+    .num-btn.selected {
+      background: #146c43;
+      border-color: #0f5434;
+      color: #ffffff;
+    }
+
+    /* Sticky bottom bar inside Sorteiaê */
+    .sticky-bar {
+      background: #ffffff;
+      border-top: 2px solid #dce3dc;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 4;
+      flex-shrink: 0;
+    }
+
+    .summary-count {
+      font-size: 28px;
+      color: #4c6057;
+      font-weight: 600;
+    }
+
+    .summary-total {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 32px;
+      font-weight: 700;
+      color: #146c43;
+    }
+
+    .cta-btn {
+      background: #146c43;
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 14px 24px;
+      font-size: 29px;
+      font-weight: 700;
+    }
+
+    /* 3. Checkout Bottom Sheet */
+    #scr-checkout {
+      background: #ffffff;
+      z-index: 5;
+      padding: 22px;
+      gap: 16px;
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #dce3dc;
+      padding-bottom: 12px;
+    }
+
+    .modal-title {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-size: 34px;
+      font-weight: 800;
+    }
+
+    .chips-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .num-chip {
+      background: #e6f4ec;
+      border: 1px solid #146c43;
+      color: #146c43;
+      border-radius: 10px;
+      padding: 4px 12px;
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 28px;
+    }
+
+    .field-label {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .field-input {
+      background: #f4f6f3;
+      border: 2px solid #dce3dc;
+      border-radius: 14px;
+      padding: 16px 18px;
+      font-size: 29px;
+      font-weight: 600;
+      min-height: 70px;
+      display: flex;
+      align-items: center;
+    }
+
+    .field-input.active {
+      background: #ffffff;
+      border-color: #146c43;
+    }
+
+    .pix-option {
+      background: #e6f4ec;
+      border: 2px solid #146c43;
+      border-radius: 16px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .radio-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 6px solid #146c43;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .submit-btn {
+      margin-top: auto;
+      background: #146c43;
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+      font-size: 30px;
+      font-weight: 700;
+    }
+
+    /* 4. Pix & Paid Screen */
+    #scr-pix {
+      background: #ffffff;
+      z-index: 6;
+      padding: 22px;
+      align-items: center;
+      justify-content: space-between;
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .pix-inner {
+      position: absolute;
+      inset: 22px;
+      padding-top: 84px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status-wait {
+      background: #fef3c7;
+      border: 2px solid #f59e0b;
+      color: #92400e;
+      border-radius: 999px;
+      padding: 8px 22px;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .qr-box {
+      width: 260px;
+      height: 260px;
+      border: 3px solid #dce3dc;
+      border-radius: 22px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pix-code {
+      width: 100%;
+      background: #f4f6f3;
+      border: 1px solid #dce3dc;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      color: #4c6057;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+
+    .copy-btn {
+      width: 100%;
+      background: #146c43;
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 18px;
+      text-align: center;
+      font-size: 30px;
+      font-weight: 700;
+    }
+
+    #pix-paid-view {
+      opacity: 0;
+      visibility: hidden;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .check-circle {
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      background: #146c43;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .paid-title {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-size: 42px;
+      font-weight: 800;
+      color: #146c43;
+      text-align: center;
+    }
+
+    .ticket-nums {
+      display: flex;
+      gap: 12px;
+    }
+
+    .ticket-num {
+      background: #146c43;
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 10px 20px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 34px;
+      font-weight: 700;
+    }
+
+    .phone-toast {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      background: #0f231b;
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 12px 24px rgba(15, 35, 27, 0.25);
+      z-index: 12;
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .toast-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .toast-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #22c55e;
+    }
+
+    .toast-right {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: #86efac;
+    }
+
+    /* 5. Final WhatsApp Receipt Screen */
+    #scr-wa-receipt {
+      background: #efeae2;
+      z-index: 8;
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .wa-receipt-body {
+      flex: 1;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .wa-receipt-bubble {
+      background: #ffffff;
+      border-radius: 18px 18px 18px 4px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+      font-size: 28px;
+      line-height: 1.34;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cta-footer {
+      background: #146c43;
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 16px 18px;
+      text-align: center;
+    }
+
+    .cta-label {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .cta-url {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      opacity: 0.94;
+    }
+
+    /* Finger touch indicator */
+    .finger-dot {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: rgba(20, 108, 67, 0.24);
+      border: 4px solid #146c43;
+      box-shadow: 0 8px 18px rgba(15, 35, 27, 0.22);
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+    }
+  </style>
+
+  <div id="root" data-composition-id="flow" data-width="1080" data-height="1920">
+    <div id="flow-stage" class="safe-stage clip" data-start="0" data-duration="36" data-track-index="0">
+      <!-- Dynamic Step Titles -->
+      <div class="headline-slot">
+        <h1 id="t1" class="step-title">Chegou o link da <span class="accent">rifa!</span></h1>
+        <h2 id="t2" class="step-title">1. Veja a campanha e <span class="accent">prêmios</span></h2>
+        <h2 id="t3" class="step-title">2. Escolha seus <span class="accent">números</span></h2>
+        <h2 id="t4" class="step-title">3. Preencha e gere o <span class="accent">Pix</span></h2>
+        <h2 id="t5" class="step-title">4. Pague e confirme <span class="accent">na hora!</span></h2>
+        <h2 id="t6" class="step-title">Comprovante no <span class="accent">WhatsApp!</span></h2>
+      </div>
+
+      <!-- Persistent Smartphone -->
+      <div class="phone-bezel">
+        <div class="phone-screen">
+          <!-- Screen 1: WhatsApp Group -->
+          <div id="scr-wa-group" class="screen-layer">
+            <div class="wa-header">
+              <div class="wa-avatar">JM</div>
+              <div class="wa-gname">Jovens Manancial</div>
+            </div>
+            <div class="wa-chat">
+              <div id="wa-msg-bubble" class="wa-bubble">
+                <div class="wa-sender">Coordenação Jovens</div>
+                <div id="wa-link-card" class="wa-link-card">
+                  <img class="wa-link-img" src="assets/og-image.jpg" alt="Acampamento de Jovens 2027" />
+                  <div class="wa-link-meta">
+                    <div class="wa-link-title" data-var-text="campaignTitle">Acampamento de Jovens 2027</div>
+                    <div class="wa-link-url">acampamento.ifbsistemas.cloud</div>
+                  </div>
+                </div>
+                <div class="wa-msg">
+                  Saiu a rifa! Só <strong data-var-text="unitPrice">R$ 10,00</strong>.
+                  <span class="wa-cta-link">Toque aqui</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Screen 2: Continuous Scrollable Sorteiaê Page -->
+          <div id="scr-app" class="screen-layer" data-layout-allow-overlap>
+            <div class="app-nav">
+              <div class="brand-lockup">
+                <div class="brand-so">SO</div>
+                <div class="brand-name">Sorteiaê</div>
+              </div>
+              <div class="price-pill" data-var-text="unitPrice">R$ 10,00</div>
+            </div>
+
+            <div class="app-viewport" data-layout-allow-overflow>
+              <div id="app-scroll-track" class="app-scroll-track" data-layout-allow-overlap>
+                <div class="hero-media">
+                  <img class="hero-img" src="assets/og-image.jpg" alt="Acampamento de Jovens 2027" />
+                  <div class="play-badge">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="6 3 20 12 6 21 6 3"></polygon>
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="camp-title" data-var-text="campaignTitle">Acampamento de Jovens 2027</div>
+
+                <div class="prize-panel">
+                  <div class="prize-head">
+                    <div class="prize-heading">Prêmio do sorteio</div>
+                    <div class="prize-rank">1º lugar</div>
+                  </div>
+                  <div class="prize-photos">
+                    <img class="prize-photo" src="assets/bolo-caseiro.jpg" alt="Bolo Gourmet" />
+                    <img class="prize-photo" src="assets/empado.jpg" alt="Empadão M" />
+                  </div>
+                  <div class="prize-desc">Empadão M + Bolo Gourmet @CakessMaju</div>
+                </div>
+
+                <div class="grid-section">
+                  <div class="grid-heading">Escolha seus números</div>
+                  <div class="numbers-grid">
+                    <div class="num-btn">001</div>
+                    <div class="num-btn">002</div>
+                    <div class="num-btn paid">003</div>
+                    <div class="num-btn">004</div>
+                    <div id="n005" class="num-btn">005</div>
+                    <div class="num-btn">006</div>
+                    <div class="num-btn paid">007</div>
+                    <div class="num-btn">008</div>
+                    <div class="num-btn">009</div>
+                    <div class="num-btn">010</div>
+                    <div class="num-btn paid">011</div>
+                    <div id="n012" class="num-btn">012</div>
+                    <div class="num-btn">013</div>
+                    <div class="num-btn">014</div>
+                    <div class="num-btn">015</div>
+                    <div class="num-btn">016</div>
+                    <div class="num-btn">017</div>
+                    <div id="n018" class="num-btn">018</div>
+                    <div class="num-btn">019</div>
+                    <div class="num-btn">020</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="sticky-bar">
+              <div>
+                <div id="bar-count" class="summary-count">0 números</div>
+                <div id="bar-total" class="summary-total">R$ 0,00</div>
+              </div>
+              <div id="btn-participar" class="cta-btn">Participar</div>
+            </div>
+          </div>
+
+          <!-- Screen 3: Checkout Modal -->
+          <div id="scr-checkout" class="screen-layer" data-layout-allow-overlap>
+            <div class="modal-head">
+              <div class="modal-title">Finalizar Pedido</div>
+              <div class="chips-row">
+                <span class="num-chip">005</span>
+                <span class="num-chip">012</span>
+                <span class="num-chip">018</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="field-label">Nome completo *</div>
+              <div id="inp-name" class="field-input"></div>
+            </div>
+
+            <div>
+              <div class="field-label">WhatsApp com DDD *</div>
+              <div id="inp-phone" class="field-input"></div>
+            </div>
+
+            <div class="pix-option">
+              <div class="radio-dot"></div>
+              <div>
+                <div style="font-size: 29px; font-weight: 700;">Pix — QR Code e Copia e Cola</div>
+                <div style="font-size: 28px; color: #4c6057;">Valor exato: R$ 30,00</div>
+              </div>
+            </div>
+
+            <div id="btn-gerar-pix" class="submit-btn">Gerar Pix</div>
+          </div>
+
+          <!-- Screen 4: Pix & Paid -->
+          <div id="scr-pix" class="screen-layer" data-layout-allow-overlap>
+            <div id="toast-bank" class="phone-toast">
+              <div class="toast-left">
+                <span class="toast-dot"></span>
+                <span>Banco · Pix enviado</span>
+              </div>
+              <span class="toast-right">R$ 30,00 ✓</span>
+            </div>
+
+            <div id="toast-wa" class="phone-toast" style="background: #075e54;">
+              <div class="toast-left">
+                <span class="toast-dot" style="background: #25d366;"></span>
+                <span>WhatsApp · Sorteiaê</span>
+              </div>
+              <span class="toast-right" style="color: #ffffff;">Comprovante ✓</span>
+            </div>
+
+            <div id="pix-pending-view" class="pix-inner">
+              <div class="status-wait">Aguardando pagamento</div>
+              <div class="qr-box">
+                <svg viewBox="0 0 120 120" width="220" height="220" aria-label="QR Code Pix">
+                  <rect width="120" height="120" fill="#ffffff" />
+                  <rect x="8" y="8" width="32" height="32" rx="4" fill="#0f231b" />
+                  <rect x="14" y="14" width="20" height="20" rx="2" fill="#ffffff" />
+                  <rect x="19" y="19" width="10" height="10" fill="#0f231b" />
+                  <rect x="80" y="8" width="32" height="32" rx="4" fill="#0f231b" />
+                  <rect x="86" y="14" width="20" height="20" rx="2" fill="#ffffff" />
+                  <rect x="91" y="19" width="10" height="10" fill="#0f231b" />
+                  <rect x="8" y="80" width="32" height="32" rx="4" fill="#0f231b" />
+                  <rect x="14" y="86" width="20" height="20" rx="2" fill="#ffffff" />
+                  <rect x="19" y="91" width="10" height="10" fill="#0f231b" />
+                  <rect x="48" y="10" width="8" height="8" fill="#0f231b" />
+                  <rect x="62" y="10" width="8" height="8" fill="#0f231b" />
+                  <rect x="48" y="24" width="16" height="8" fill="#0f231b" />
+                  <rect x="10" y="48" width="8" height="16" fill="#0f231b" />
+                  <rect x="26" y="48" width="14" height="8" fill="#0f231b" />
+                  <rect x="48" y="48" width="24" height="24" rx="4" fill="#146c43" />
+                  <rect x="55" y="55" width="10" height="10" fill="#ffffff" />
+                  <rect x="80" y="48" width="12" height="8" fill="#0f231b" />
+                  <rect x="100" y="48" width="10" height="16" fill="#0f231b" />
+                  <rect x="82" y="64" width="16" height="8" fill="#0f231b" />
+                  <rect x="48" y="80" width="12" height="12" fill="#0f231b" />
+                  <rect x="68" y="80" width="16" height="8" fill="#0f231b" />
+                  <rect x="92" y="80" width="18" height="12" fill="#0f231b" />
+                  <rect x="52" y="100" width="20" height="10" fill="#0f231b" />
+                  <rect x="82" y="98" width="12" height="12" fill="#0f231b" />
+                  <rect x="102" y="100" width="8" height="10" fill="#0f231b" />
+                </svg>
+              </div>
+              <div class="pix-code">00020126580014br.gov.bcb.pix...</div>
+              <div id="btn-copy-pix" class="copy-btn">Pix Copia e Cola</div>
+            </div>
+
+            <div id="pix-paid-view" class="pix-inner">
+              <div id="paid-check" class="check-circle">
+                <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </div>
+              <div class="paid-title">Pagamento confirmado!</div>
+              <div class="ticket-nums">
+                <span class="ticket-num">005</span>
+                <span class="ticket-num">012</span>
+                <span class="ticket-num">018</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Screen 5: Final WhatsApp Receipt -->
+          <div id="scr-wa-receipt" class="screen-layer" data-layout-allow-overlap>
+            <div class="wa-header">
+              <div class="wa-avatar">SO</div>
+              <div class="wa-gname">Sorteiaê</div>
+            </div>
+            <div class="wa-receipt-body">
+              <div id="wa-final-bubble" class="wa-receipt-bubble">
+                <div>Olá, <strong>Lucas Oliveira!</strong></div>
+                <div style="font-weight: 700; color: #146c43;">
+                  Seu pagamento na Campanha "Acampamento de Jovens 2027" foi confirmado!
+                </div>
+                <div>Pedido: <strong style="font-family: 'JetBrains Mono', monospace;">PED-4821</strong></div>
+                <div>Números: <strong style="font-family: 'JetBrains Mono', monospace;">005, 012, 018</strong></div>
+                <div>Valor pago: <strong style="font-family: 'JetBrains Mono', monospace;">R$ 30,00</strong></div>
+              </div>
+
+              <div class="cta-footer">
+                <div class="cta-label">Participe agora</div>
+                <div class="cta-url">acampamento.ifbsistemas.cloud</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Persistent Finger Touch Indicator -->
+          <div id="finger" class="finger-dot"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    const n005 = document.getElementById("n005");
+    const n012 = document.getElementById("n012");
+    const n018 = document.getElementById("n018");
+    const barCount = document.getElementById("bar-count");
+    const barTotal = document.getElementById("bar-total");
+    const inpName = document.getElementById("inp-name");
+    const inpPhone = document.getElementById("inp-phone");
+    const btnCopyPix = document.getElementById("btn-copy-pix");
+
+    // 0.0s - 4.5s: WhatsApp link arrives and finger taps it
+    tl.fromTo("#t1", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25, ease: "power3.out" }, 0);
+    tl.fromTo(
+      "#wa-msg-bubble",
+      { opacity: 0, y: 28, scale: 0.96 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: "expo.out" },
+      0.45
+    );
+    tl.fromTo(
+      "#finger",
+      { opacity: 0, x: 420, y: 520 },
+      { opacity: 1, x: 290, y: 280, duration: 0.55, ease: "power3.out" },
+      2.3
+    );
+    tl.to("#finger", { scale: 0.72, duration: 0.14, ease: "power2.in" }, 3.1)
+      .to("#wa-link-card", { scale: 0.96, duration: 0.14, ease: "power2.in" }, 3.1)
+      .to("#finger", { scale: 1, opacity: 0, duration: 0.2, ease: "power2.out" }, 3.24)
+      .to("#wa-link-card", { scale: 1, duration: 0.2, ease: "power2.out" }, 3.24);
+
+    // 3.9s - 4.5s: Smooth slide transition into Sorteiaê page
+    tl.to("#t1", { autoAlpha: 0, duration: 0.2 }, 3.85);
+    tl.fromTo("#t2", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, 4.05);
+    tl.fromTo(
+      "#scr-app",
+      { autoAlpha: 0, x: 640 },
+      { autoAlpha: 1, x: 0, duration: 0.48, ease: "expo.out" },
+      3.95
+    );
+    tl.to("#scr-wa-group", { autoAlpha: 0, duration: 0.2 }, 4.45);
+
+    // 5.2s - 10.8s: Continuous thumb scroll down the real page (Hero -> Prizes -> Grid)
+    tl.to("#app-scroll-track", { y: -230, duration: 0.95, ease: "power2.inOut" }, 5.6);
+    tl.to("#t2", { autoAlpha: 0, duration: 0.2 }, 9.4);
+    tl.fromTo("#t3", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, 9.6);
+    tl.to("#app-scroll-track", { y: -575, duration: 1.05, ease: "power2.inOut" }, 9.6);
+
+    // 11.2s - 16.5s: Finger taps 005, 012, 018 and Participar
+    tl.fromTo(
+      "#finger",
+      { opacity: 0, x: 320, y: 640 },
+      { opacity: 1, x: 92, y: 295, duration: 0.45, ease: "power3.out", immediateRender: false },
+      11.0
+    );
+    tl.to("#finger", { scale: 0.72, duration: 0.12, ease: "power2.in" }, 11.55)
+      .to("#n005", { scale: 0.92, duration: 0.12, ease: "power2.in" }, 11.55)
+      .to("#finger", { scale: 1, duration: 0.14, ease: "power2.out" }, 11.67)
+      .to("#n005", { scale: 1, duration: 0.16, ease: "back.out(1.5)" }, 11.67);
+
+    tl.to("#finger", { x: 495, y: 385, duration: 0.42, ease: "power2.inOut" }, 12.2);
+    tl.to("#finger", { scale: 0.72, duration: 0.12, ease: "power2.in" }, 12.7)
+      .to("#n012", { scale: 0.92, duration: 0.12, ease: "power2.in" }, 12.7)
+      .to("#finger", { scale: 1, duration: 0.14, ease: "power2.out" }, 12.82)
+      .to("#n012", { scale: 1, duration: 0.16, ease: "back.out(1.5)" }, 12.82);
+
+    tl.to("#finger", { x: 225, y: 570, duration: 0.42, ease: "power2.inOut" }, 13.3);
+    tl.to("#finger", { scale: 0.72, duration: 0.12, ease: "power2.in" }, 13.8)
+      .to("#n018", { scale: 0.92, duration: 0.12, ease: "power2.in" }, 13.8)
+      .to("#finger", { scale: 1, duration: 0.14, ease: "power2.out" }, 13.92)
+      .to("#n018", { scale: 1, duration: 0.16, ease: "back.out(1.5)" }, 13.92);
+
+    tl.to("#finger", { x: 500, y: 760, duration: 0.45, ease: "power2.inOut" }, 14.55);
+    tl.to("#finger", { scale: 0.72, duration: 0.14, ease: "power2.in" }, 15.15)
+      .to("#btn-participar", { scale: 0.94, duration: 0.14, ease: "power2.in" }, 15.15)
+      .to("#finger", { scale: 1, opacity: 0, duration: 0.18, ease: "power2.out" }, 15.29)
+      .to("#btn-participar", { scale: 1, duration: 0.18, ease: "power2.out" }, 15.29);
+
+    // 15.8s - 22.5s: Checkout modal slides up smoothly, fills fields, taps Gerar Pix
+    tl.to("#t3", { autoAlpha: 0, duration: 0.2 }, 15.75);
+    tl.fromTo("#t4", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, 15.95);
+    tl.fromTo(
+      "#scr-checkout",
+      { autoAlpha: 0, y: 780 },
+      { autoAlpha: 1, y: 0, duration: 0.48, ease: "expo.out" },
+      15.85
+    );
+    tl.to("#scr-app", { autoAlpha: 0, duration: 0.15 }, 16.35);
+
+    tl.fromTo(
+      "#finger",
+      { opacity: 0, x: 400, y: 760 },
+      { opacity: 1, x: 300, y: 745, duration: 0.4, ease: "power3.out", immediateRender: false },
+      20.2
+    );
+    tl.to("#finger", { scale: 0.72, duration: 0.14, ease: "power2.in" }, 20.8)
+      .to("#btn-gerar-pix", { scale: 0.95, duration: 0.14, ease: "power2.in" }, 20.8)
+      .to("#finger", { scale: 1, opacity: 0, duration: 0.18, ease: "power2.out" }, 20.94)
+      .to("#btn-gerar-pix", { scale: 1, duration: 0.18, ease: "power2.out" }, 20.94);
+
+    // 21.6s - 30.2s: Pix screen slides in -> Copia e Cola -> Bank Toast -> Paid -> WhatsApp Toast
+    tl.to("#t4", { autoAlpha: 0, duration: 0.2 }, 21.5);
+    tl.fromTo("#t5", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, 21.7);
+    tl.fromTo(
+      "#scr-pix",
+      { autoAlpha: 0, x: 640 },
+      { autoAlpha: 1, x: 0, duration: 0.45, ease: "expo.out" },
+      21.6
+    );
+    tl.to("#scr-checkout", { autoAlpha: 0, duration: 0.15 }, 22.05);
+
+    // Tap Pix Copia e Cola
+    tl.fromTo(
+      "#finger",
+      { opacity: 0, x: 420, y: 650 },
+      { opacity: 1, x: 300, y: 735, duration: 0.4, ease: "power3.out", immediateRender: false },
+      22.6
+    );
+    tl.to("#finger", { scale: 0.72, duration: 0.14, ease: "power2.in" }, 23.15)
+      .to("#btn-copy-pix", { scale: 0.95, duration: 0.14, ease: "power2.in" }, 23.15)
+      .to("#finger", { scale: 1, opacity: 0, duration: 0.18, ease: "power2.out" }, 23.29)
+      .to("#btn-copy-pix", { scale: 1, duration: 0.18, ease: "power2.out" }, 23.29);
+
+    // Bank toast slides down
+    tl.fromTo(
+      "#toast-bank",
+      { autoAlpha: 0, y: -60 },
+      { autoAlpha: 1, y: 0, duration: 0.36, ease: "expo.out" },
+      24.3
+    );
+
+    // Flips to Pagamento confirmado!
+    tl.to("#pix-pending-view", { autoAlpha: 0, scale: 0.94, duration: 0.25 }, 25.3);
+    tl.fromTo(
+      "#pix-paid-view",
+      { autoAlpha: 0, scale: 0.9 },
+      { autoAlpha: 1, scale: 1, duration: 0.42, ease: "back.out(1.4)" },
+      25.5
+    );
+    tl.to("#toast-bank", { autoAlpha: 0, y: -40, duration: 0.25 }, 26.7);
+
+    // WhatsApp notification drops in and finger taps it
+    tl.fromTo(
+      "#toast-wa",
+      { autoAlpha: 0, y: -60 },
+      { autoAlpha: 1, y: 0, duration: 0.38, ease: "expo.out" },
+      27.2
+    );
+    tl.fromTo(
+      "#finger",
+      { opacity: 0, x: 340, y: 240 },
+      { opacity: 1, x: 300, y: 45, duration: 0.4, ease: "power3.out", immediateRender: false },
+      28.4
+    );
+    tl.to("#finger", { scale: 0.72, duration: 0.14, ease: "power2.in" }, 29.0)
+      .to("#toast-wa", { scale: 0.96, duration: 0.14, ease: "power2.in" }, 29.0)
+      .to("#finger", { scale: 1, opacity: 0, duration: 0.18, ease: "power2.out" }, 29.14)
+      .to("#toast-wa", { scale: 1, duration: 0.18, ease: "power2.out" }, 29.14);
+
+    // 29.6s - 36.0s: Slides into WhatsApp official receipt message
+    tl.to("#t5", { autoAlpha: 0, duration: 0.2 }, 29.5);
+    tl.fromTo("#t6", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, 29.7);
+    tl.fromTo(
+      "#scr-wa-receipt",
+      { autoAlpha: 0, x: 640 },
+      { autoAlpha: 1, x: 0, duration: 0.45, ease: "expo.out" },
+      29.6
+    );
+    tl.to("#scr-pix", { autoAlpha: 0, duration: 0.15 }, 30.05);
+    tl.fromTo(
+      "#wa-final-bubble",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.38, ease: "power3.out" },
+      30.25
+    );
+
+    // Deterministic DOM text/state sync on every seek
+    const fullName = "Lucas Oliveira";
+    const fullPhone = "(11) 98765-4321";
+
+    tl.eventCallback("onUpdate", () => {
+      const t = tl.time();
+
+      // Grid selection
+      const sel = t >= 13.8 ? 3 : t >= 12.7 ? 2 : t >= 11.55 ? 1 : 0;
+      n005.classList.toggle("selected", sel >= 1);
+      n012.classList.toggle("selected", sel >= 2);
+      n018.classList.toggle("selected", sel >= 3);
+      if (sel === 0) {
+        barCount.textContent = "0 números";
+        barTotal.textContent = "R$ 0,00";
+      } else if (sel === 1) {
+        barCount.textContent = "1 número";
+        barTotal.textContent = "R$ 10,00";
+      } else if (sel === 2) {
+        barCount.textContent = "2 números";
+        barTotal.textContent = "R$ 20,00";
+      } else {
+        barCount.textContent = "3 números";
+        barTotal.textContent = "R$ 30,00";
+      }
+
+      // Checkout typing
+      if (t >= 16.5 && t < 18.2) {
+        const p = Math.min(1, (t - 16.5) / 1.4);
+        inpName.textContent = fullName.slice(0, Math.floor(p * fullName.length));
+        inpName.classList.add("active");
+      } else if (t >= 18.2) {
+        inpName.textContent = fullName;
+        inpName.classList.remove("active");
+      } else {
+        inpName.textContent = "";
+        inpName.classList.remove("active");
+      }
+
+      if (t >= 18.3 && t < 20.0) {
+        const p = Math.min(1, (t - 18.3) / 1.4);
+        inpPhone.textContent = fullPhone.slice(0, Math.floor(p * fullPhone.length));
+        inpPhone.classList.add("active");
+      } else if (t >= 20.0) {
+        inpPhone.textContent = fullPhone;
+        inpPhone.classList.remove("active");
+      } else {
+        inpPhone.textContent = "";
+        inpPhone.classList.remove("active");
+      }
+
+      btnCopyPix.textContent = t >= 23.25 ? "Código copiado ✓" : "Pix Copia e Cola";
+    });
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["flow"] = tl;
+    tl.seek(0);
+  </script>
+</template>

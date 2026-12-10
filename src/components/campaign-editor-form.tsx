@@ -113,6 +113,8 @@ export function CampaignEditorForm({
   const [showSellerRanking, setShowSellerRanking] = useState<boolean>(
     initialCampaign?.showSellerRanking ?? false,
   );
+  const [allowSellerSelfRegistration, setAllowSellerSelfRegistration] =
+    useState<boolean>(initialCampaign?.allowSellerSelfRegistration ?? true);
   const [combos, setCombos] = useState<Array<{ quantity: string; priceReais: string }>>(
     initialCampaign?.combos.map((combo) => ({
       quantity: String(combo.quantity),
@@ -328,6 +330,7 @@ export function CampaignEditorForm({
           cardFeeBasisPoints: parsePercentToBasisPoints(cardFeePercent),
           goalCents: parsedGoalCents,
           showSellerRanking,
+          allowSellerSelfRegistration,
           combos: combos
             .filter((c) => c.quantity.trim() !== "" || c.priceReais.trim() !== "")
             .map((c) => ({
@@ -681,7 +684,7 @@ export function CampaignEditorForm({
             />
           </div>
 
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 space-y-2.5">
             <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[#122620]">
               <input
                 type="checkbox"
@@ -691,6 +694,19 @@ export function CampaignEditorForm({
               />
               <span>
                 Exibir ranking público de vendedores na página da campanha
+              </span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[#122620]">
+              <input
+                type="checkbox"
+                checked={allowSellerSelfRegistration}
+                onChange={(event) =>
+                  setAllowSellerSelfRegistration(event.target.checked)
+                }
+                className="h-4 w-4 rounded border-[#CBD5E1] accent-[#166534]"
+              />
+              <span>
+                Permitir auto-cadastro de vendedores na página pública (nome e sobrenome)
               </span>
             </label>
           </div>

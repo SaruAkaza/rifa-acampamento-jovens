@@ -88,6 +88,7 @@ import type {
 import {
   type ValidatedCampaignData,
   normalizeBrazilianWhatsapp,
+  normalizeParticipantName,
   validateCampaignInput,
   validateCreateOrganizerInput,
   validateOrderParticipantInput,
@@ -180,6 +181,13 @@ const ORGANIZER_ORDER_INCLUDE = {
       slug: true,
       title: true,
       totalNumbers: true,
+    },
+  },
+  seller: {
+    select: {
+      id: true,
+      name: true,
+      code: true,
     },
   },
   confirmedByOrganizer: {
@@ -451,6 +459,11 @@ function formatOrganizerOrder(
       id: string;
       name: string;
     } | null;
+    seller: {
+      id: string;
+      name: string;
+      code: string;
+    } | null;
     allocations: Array<{ number: number }>;
   },
   receiptBaseUrl?: string,
@@ -489,6 +502,9 @@ function formatOrganizerOrder(
     createdAt: order.createdAt.toISOString(),
     expiresAt: order.expiresAt.toISOString(),
     paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+    seller: order.seller
+      ? { id: order.seller.id, name: order.seller.name, code: order.seller.code }
+      : null,
     confirmedByOrganizer: order.confirmedByOrganizer
       ? { id: order.confirmedByOrganizer.id, name: order.confirmedByOrganizer.name }
       : null,
@@ -691,6 +707,7 @@ function formatOrganizerCampaignDetail(
     cardMaxInstallments: number;
     goalCents: number | null;
     showSellerRanking: boolean;
+    allowSellerSelfRegistration: boolean;
     coverImageUrl: string | null;
     pixKey: string | null;
     pixReceiverName: string | null;
@@ -730,6 +747,7 @@ function formatOrganizerCampaignDetail(
     cardMaxInstallments: campaign.cardMaxInstallments,
     goalCents: campaign.goalCents,
     showSellerRanking: Boolean(campaign.showSellerRanking),
+    allowSellerSelfRegistration: campaign.allowSellerSelfRegistration !== false,
     combos: campaign.combos.map((combo) => ({
       id: combo.id,
       quantity: combo.quantity,
@@ -790,6 +808,7 @@ function buildCampaignPersistenceData(
     cardMaxInstallments: data.cardMaxInstallments,
     goalCents: data.goalCents,
     showSellerRanking: data.showSellerRanking,
+    allowSellerSelfRegistration: data.allowSellerSelfRegistration,
     coverImageUrl: data.coverImageUrl,
     pixKey: data.pixKey,
     pixReceiverName: data.pixReceiverName,
@@ -2174,6 +2193,7 @@ export function createCore(deps: CoreDependencies): Core {
         cardFeeBasisPoints: campaign.cardFeeBasisPoints,
         cardMaxInstallments: campaign.cardMaxInstallments,
         showSellerRanking: Boolean(campaign.showSellerRanking),
+        allowSellerSelfRegistration: campaign.allowSellerSelfRegistration !== false,
         combos: campaign.combos.map((combo) => ({
           id: combo.id,
           quantity: combo.quantity,
@@ -3789,6 +3809,181 @@ export function createCore(deps: CoreDependencies): Core {
       return { ok: true, data: { removed: true } };
     },
 
+    async registerPublicCampaignSeller(
+      campaignSlug: string,
+      input: { name: string },
+    ): Promise<CoreResult<CampaignSellerItem>> {
+      const normalizedSlug =
+        typeof campaignSlug === "string" ? campaignSlug.trim().toLowerCase() : "";
+      const campaign = normalizedSlug
+        ? await prisma.campaign.findUnique({
+            where: { slug: normalizedSlug },
+            select: {
+              id: true,
+              status: true,
+              allowSellerSelfRegistration: true,
+            },
+          })
+        : null;
+
+      if (!campaign || campaign.status === "DRAFT") {
+        return fail({
+          code: "CAMPAIGN_NOT_FOUND",
+          message: "Campanha não encontrada.",
+        });
+      }
+
+      if (campaign.status !== "ACTIVE") {
+        return fail({
+          code: "CAMPAIGN_NOT_ACTIVE",
+          message: "Esta Campanha não está aberta para novos cadastros.",
+        });
+      }
+
+      if (!campaign.allowSellerSelfRegistration) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "O auto-cadastro de vendedores está desativado nesta Campanha.",
+        });
+      }
+
+      const fullName = normalizeParticipantName(input.name);
+      if (!fullName) {
+        return fail({
+          code: "INVALID_SELLER_DATA",
+          message: "Informe seu nome e sobrenome completos para se cadastrar como vendedor.",
+        });
+      }
+
+      const code = slugifyText(fullName, 60);
+      if (!code || code.length < 2) {
+        return fail({
+          code: "INVALID_SELLER_DATA",
+          message: "Informe um nome e sobrenome válidos.",
+        });
+      }
+
+      const existing = await prisma.campaignSeller.findUnique({
+        where: {
+          campaignId_code: {
+            campaignId: campaign.id,
+            code,
+          },
+        },
+        select: { id: true },
+      });
+
+      if (existing) {
+        return fail({
+          code: "SELLER_CODE_EXISTS",
+          message:
+            "Já existe um vendedor cadastrado com este nome e sobrenome nesta Campanha.",
+        });
+      }
+
+      try {
+        const created = await prisma.campaignSeller.create({
+          data: {
+            campaignId: campaign.id,
+            name: fullName,
+            code,
+            isActive: true,
+          },
+        });
+
+        return {
+          ok: true,
+          data: {
+            id: created.id,
+            name: created.name,
+            code: created.code,
+            isActive: created.isActive,
+            paidOrdersCount: 0,
+            paidNumbersCount: 0,
+            paidRevenueCents: 0,
+            createdAt: created.createdAt.toISOString(),
+          },
+        };
+      } catch (error) {
+        if (isUniqueConstraintViolation(error)) {
+          return fail({
+            code: "SELLER_CODE_EXISTS",
+            message:
+              "Já existe um vendedor cadastrado com este nome e sobrenome nesta Campanha.",
+          });
+        }
+        throw error;
+      }
+    },
+
+    async assignOrderSeller(
+      actorOrganizerId: string,
+      orderId: string,
+      sellerId: string | null,
+    ): Promise<CoreResult<OrganizerOrderItem>> {
+      const actorResult = await requireActorOrganizer(actorOrganizerId);
+      if (!actorResult.ok) {
+        return actorResult;
+      }
+
+      const normalizedOrderId = typeof orderId === "string" ? orderId.trim() : "";
+      const existing = normalizedOrderId
+        ? await prisma.order.findUnique({
+            where: { id: normalizedOrderId },
+            select: {
+              id: true,
+              campaignId: true,
+              campaign: { select: { organizationId: true } },
+            },
+          })
+        : null;
+
+      if (!existing) {
+        return fail({
+          code: "ORDER_NOT_FOUND",
+          message: "Pedido não encontrado.",
+        });
+      }
+
+      const canEdit = await canActorEditCampaign(actorResult.data, {
+        id: existing.campaignId,
+        organizationId: existing.campaign.organizationId,
+      });
+      if (!canEdit) {
+        return fail({
+          code: "FORBIDDEN",
+          message: "Você não tem permissão para atribuir vendedor neste Pedido.",
+        });
+      }
+
+      const normalizedSellerId =
+        typeof sellerId === "string" && sellerId.trim() ? sellerId.trim() : null;
+
+      if (normalizedSellerId) {
+        const sellerExists = await prisma.campaignSeller.findFirst({
+          where: { id: normalizedSellerId, campaignId: existing.campaignId },
+          select: { id: true },
+        });
+        if (!sellerExists) {
+          return fail({
+            code: "SELLER_NOT_FOUND",
+            message: "Vendedor não encontrado nesta Campanha.",
+          });
+        }
+      }
+
+      const updated = await prisma.order.update({
+        where: { id: existing.id },
+        data: { sellerId: normalizedSellerId },
+        include: ORGANIZER_ORDER_INCLUDE,
+      });
+
+      return {
+        ok: true,
+        data: formatOrganizerOrder(updated),
+      };
+    },
+
     async changeOrganizerPassword(
       actorOrganizerId: string,
       input: ChangeOrganizerPasswordInput,
@@ -4364,12 +4559,16 @@ export function createCore(deps: CoreDependencies): Core {
         matchesOrganizerOrderFilter(order, filter),
       );
 
+      const sellersResult = await this.listCampaignSellers(actorOrganizerId, campaign.id);
+      const sellers = sellersResult.ok ? sellersResult.data : [];
+
       return {
         ok: true,
         data: {
           campaign: summary,
           indicators,
           orders: filteredOrders,
+          sellers,
         },
       };
     },

@@ -1,0 +1,1962 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 2,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "duplicate_media_discovery_risk",
+        "severity": "warning",
+        "message": "Detected 2 matching img entries with the same source/start/duration (src=\"assets/og-image.jpg\", data-start=\"\", data-duration=\"\").",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\TI Prevent\\Documents\\Projetos\\rifa-acampamento-jovens\\video-rifa\\compositions\\flow.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Avoid duplicated media nodes that can be discovered twice during compilation."
+      },
+      {
+        "code": "composition_file_too_large",
+        "severity": "warning",
+        "message": "This HTML composition file has 481 lines. Smaller sub-compositions are easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\TI Prevent\\Documents\\Projetos\\rifa-acampamento-jovens\\video-rifa\\compositions\\flow.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Split this sub-composition further into smaller .html files, then mount them from the parent with data-composition-src so each file stays small enough to inspect, revise, and validate independently."
+      }
+    ],
+    "filesScanned": 2
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 19,
+    "infoCount": 31,
+    "findings": [
+      {
+        "selector": "#n005",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 202.19,
+          "y": 1215.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 202.19,
+          "top": 1215.9,
+          "right": 259.8,
+          "bottom": 1258.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "005",
+        "message": "<div> \"005\" is outside the safe area: Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(6)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 348.19,
+          "y": 1215.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 348.19,
+          "top": 1215.9,
+          "right": 405.8,
+          "bottom": 1258.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "006",
+        "message": "<div> \"006\" is outside the safe area: Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(7)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 494.19,
+          "y": 1215.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 494.19,
+          "top": 1215.9,
+          "right": 551.8,
+          "bottom": 1258.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "007",
+        "message": "<div> \"007\" is outside the safe area: Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(8)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 640.19,
+          "y": 1215.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 640.19,
+          "top": 1215.9,
+          "right": 697.8,
+          "bottom": 1258.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "008",
+        "message": "<div> \"008\" is outside the safe area: Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(9)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 202.19,
+          "y": 1307.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 202.19,
+          "top": 1307.9,
+          "right": 259.8,
+          "bottom": 1350.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "009",
+        "message": "<div> \"009\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(10)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 348.19,
+          "y": 1307.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 348.19,
+          "top": 1307.9,
+          "right": 405.8,
+          "bottom": 1350.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "010",
+        "message": "<div> \"010\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(11)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 494.19,
+          "y": 1307.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 494.19,
+          "top": 1307.9,
+          "right": 551.8,
+          "bottom": 1350.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "011",
+        "message": "<div> \"011\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "#n012",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 640.19,
+          "y": 1307.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 640.19,
+          "top": 1307.9,
+          "right": 697.8,
+          "bottom": 1350.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "012",
+        "message": "<div> \"012\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(13)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 202.19,
+          "y": 1399.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 202.19,
+          "top": 1399.9,
+          "right": 259.8,
+          "bottom": 1442.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "013",
+        "message": "<div> \"013\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(14)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 348.19,
+          "y": 1399.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 348.19,
+          "top": 1399.9,
+          "right": 405.8,
+          "bottom": 1442.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "014",
+        "message": "<div> \"014\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(15)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 494.19,
+          "y": 1399.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 494.19,
+          "top": 1399.9,
+          "right": 551.8,
+          "bottom": 1442.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "015",
+        "message": "<div> \"015\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(16)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 640.19,
+          "y": 1399.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 640.19,
+          "top": 1399.9,
+          "right": 697.8,
+          "bottom": 1442.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "016",
+        "message": "<div> \"016\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(17)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 202.19,
+          "y": 1491.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 202.19,
+          "top": 1491.9,
+          "right": 259.8,
+          "bottom": 1534.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "017",
+        "message": "<div> \"017\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 10,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          6,
+          10
+        ]
+      },
+      {
+        "selector": "#n018",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 348.19,
+          "y": 1491.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 348.19,
+          "top": 1491.9,
+          "right": 405.8,
+          "bottom": 1534.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "018",
+        "message": "<div> \"018\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 10,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          6,
+          10
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(19)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 494.19,
+          "y": 1491.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 494.19,
+          "top": 1491.9,
+          "right": 551.8,
+          "bottom": 1534.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "019",
+        "message": "<div> \"019\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 10,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          6,
+          10
+        ]
+      },
+      {
+        "selector": "div.numbers-grid > div:nth-of-type(20)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 640.19,
+          "y": 1491.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "time": 6,
+        "rect": {
+          "left": 640.19,
+          "top": 1491.9,
+          "right": 697.8,
+          "bottom": 1534.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "020",
+        "message": "<div> \"020\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 6,
+        "lastSeen": 10,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          6,
+          10
+        ]
+      },
+      {
+        "selector": "div.camp-title",
+        "dataAttributes": {
+          "data-var-text": "campaignTitle"
+        },
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 146,
+          "y": 157,
+          "width": 554.19,
+          "height": 41
+        },
+        "time": 14,
+        "rect": {
+          "left": 146,
+          "top": 157,
+          "right": 700.19,
+          "bottom": 198,
+          "width": 554.19,
+          "height": 41
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Acampamento de Jovens 2027",
+        "message": "<div> \"Acampamento de Jovens 2027\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "selector": "div.prize-heading",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 164,
+          "y": 240.58,
+          "width": 284.88,
+          "height": 36
+        },
+        "time": 14,
+        "rect": {
+          "left": 164,
+          "top": 240.58,
+          "right": 448.88,
+          "bottom": 276.58,
+          "width": 284.88,
+          "height": 36
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Prêmio do sorteio",
+        "message": "<div> \"Prêmio do sorteio\" is outside the safe area: Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "selector": "div.prize-rank",
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 621.31,
+          "y": 238.08,
+          "width": 99.69,
+          "height": 37
+        },
+        "time": 14,
+        "rect": {
+          "left": 621.31,
+          "top": 238.08,
+          "right": 721,
+          "bottom": 275.08,
+          "width": 99.69,
+          "height": 37
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "1º lugar",
+        "message": "<div> \"1º lugar\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 6,
+        "selector": "div.numbers-grid > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 202.19,
+          "top": 1123.9,
+          "right": 259.8,
+          "bottom": 1166.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "001",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 202.19,
+          "y": 1123.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 6,
+        "selector": "div.numbers-grid > div:nth-of-type(2)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 348.19,
+          "top": 1123.9,
+          "right": 405.8,
+          "bottom": 1166.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "002",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 348.19,
+          "y": 1123.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 6,
+        "selector": "div.numbers-grid > div:nth-of-type(3)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 494.19,
+          "top": 1123.9,
+          "right": 551.8,
+          "bottom": 1166.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "003",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 494.19,
+          "y": 1123.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 6,
+        "selector": "div.numbers-grid > div:nth-of-type(4)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 640.19,
+          "top": 1123.9,
+          "right": 697.8,
+          "bottom": 1166.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "004",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 640.19,
+          "y": 1123.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 6,
+        "selector": "#n005",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 202.19,
+          "top": 1215.9,
+          "right": 259.8,
+          "bottom": 1258.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "005",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.33,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 202.19,
+          "y": 1215.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 6,
+        "selector": "div.numbers-grid > div:nth-of-type(6)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 348.19,
+          "top": 1215.9,
+          "right": 405.8,
+          "bottom": 1258.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "006",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.33,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 348.19,
+          "y": 1215.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 6,
+        "selector": "div.numbers-grid > div:nth-of-type(7)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 494.19,
+          "top": 1215.9,
+          "right": 551.8,
+          "bottom": 1258.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "007",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.33,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 494.19,
+          "y": 1215.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 6,
+        "selector": "div.numbers-grid > div:nth-of-type(8)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 640.19,
+          "top": 1215.9,
+          "right": 697.8,
+          "bottom": 1258.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "008",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.33,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 640.19,
+          "y": 1215.9,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 6,
+        "lastSeen": 6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          6
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 10,
+        "selector": "div.camp-title",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 146,
+          "top": 425.71,
+          "right": 700.19,
+          "bottom": 466.71,
+          "width": 554.19,
+          "height": 41
+        },
+        "containerSelector": "div.brand-so",
+        "text": "Acampamento de Jovens 2027",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {
+          "data-var-text": "campaignTitle"
+        },
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 146,
+          "y": 425.71,
+          "width": 554.19,
+          "height": 41
+        },
+        "firstSeen": 10,
+        "lastSeen": 10,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          10
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 10,
+        "selector": "div.numbers-grid > div:nth-of-type(13)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 202.19,
+          "top": 1162.28,
+          "right": 259.8,
+          "bottom": 1205.28,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "013",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 202.19,
+          "y": 1162.28,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 10,
+        "lastSeen": 10,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          10
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 10,
+        "selector": "div.numbers-grid > div:nth-of-type(14)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 348.19,
+          "top": 1162.28,
+          "right": 405.8,
+          "bottom": 1205.28,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "014",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 348.19,
+          "y": 1162.28,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 10,
+        "lastSeen": 10,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          10
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 10,
+        "selector": "div.numbers-grid > div:nth-of-type(15)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 494.19,
+          "top": 1162.28,
+          "right": 551.8,
+          "bottom": 1205.28,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "div.sticky-bar",
+        "text": "015",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 494.19,
+          "y": 1162.28,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 10,
+        "lastSeen": 10,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          10
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 10,
+        "selector": "div.numbers-grid > div:nth-of-type(16)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 640.19,
+          "top": 1162.28,
+          "right": 697.8,
+          "bottom": 1205.28,
+          "width": 57.61,
+          "height": 43
+        },
+        "containerSelector": "#btn-participar",
+        "text": "016",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 640.19,
+          "y": 1162.28,
+          "width": 57.61,
+          "height": 43
+        },
+        "firstSeen": 10,
+        "lastSeen": 10,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          10
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 14,
+        "selector": "div.prize-desc",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 164,
+          "top": 453.08,
+          "right": 735.66,
+          "bottom": 490.08,
+          "width": 571.66,
+          "height": 37
+        },
+        "containerSelector": "div.app-nav",
+        "text": "Empadão M + Bolo Gourmet @CakessMaju",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.67,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 164,
+          "y": 453.08,
+          "width": 571.66,
+          "height": 37
+        },
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "div.modal-title",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 152,
+          "top": 427,
+          "right": 443.97,
+          "bottom": 468,
+          "width": 291.97,
+          "height": 41
+        },
+        "containerSelector": "#scr-pix",
+        "text": "Finalizar Pedido",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 152,
+          "y": 427,
+          "width": 291.97,
+          "height": 41
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "div.chips-row > span:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 515.78,
+          "top": 427.5,
+          "right": 566.19,
+          "bottom": 464.5,
+          "width": 50.41,
+          "height": 37
+        },
+        "containerSelector": "#scr-pix",
+        "text": "005",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 515.78,
+          "y": 427.5,
+          "width": 50.41,
+          "height": 37
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "div.chips-row > span:nth-of-type(2)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 600.19,
+          "top": 427.5,
+          "right": 650.59,
+          "bottom": 464.5,
+          "width": 50.41,
+          "height": 37
+        },
+        "containerSelector": "#scr-pix",
+        "text": "012",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 600.19,
+          "y": 427.5,
+          "width": 50.41,
+          "height": 37
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "div.chips-row > span:nth-of-type(3)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 684.59,
+          "top": 427.5,
+          "right": 735,
+          "bottom": 464.5,
+          "width": 50.41,
+          "height": 37
+        },
+        "containerSelector": "#scr-pix",
+        "text": "018",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 684.59,
+          "y": 427.5,
+          "width": 50.41,
+          "height": 37
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "#scr-checkout > div:nth-of-type(2) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 152,
+          "top": 499,
+          "right": 392.03,
+          "bottom": 536,
+          "width": 240.03,
+          "height": 37
+        },
+        "containerSelector": "#scr-pix",
+        "text": "Nome completo *",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 152,
+          "y": 499,
+          "width": 240.03,
+          "height": 37
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "#inp-name",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 172,
+          "top": 560,
+          "right": 367.67,
+          "bottom": 598,
+          "width": 195.67,
+          "height": 38
+        },
+        "containerSelector": "#scr-pix",
+        "text": "Lucas Oliveira",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 172,
+          "y": 560,
+          "width": 195.67,
+          "height": 38
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "#scr-checkout > div:nth-of-type(3) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 152,
+          "top": 632,
+          "right": 451.53,
+          "bottom": 669,
+          "width": 299.53,
+          "height": 37
+        },
+        "containerSelector": "#scr-pix",
+        "text": "WhatsApp com DDD *",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 152,
+          "y": 632,
+          "width": 299.53,
+          "height": 37
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "#inp-phone",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 172,
+          "top": 693,
+          "right": 387.84,
+          "bottom": 731,
+          "width": 215.84,
+          "height": 38
+        },
+        "containerSelector": "#scr-pix",
+        "text": "(11) 98765-4321",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 172,
+          "y": 693,
+          "width": 215.84,
+          "height": 38
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "div.pix-option > div:nth-of-type(2) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 212,
+          "top": 781,
+          "right": 627.11,
+          "bottom": 819,
+          "width": 415.11,
+          "height": 38
+        },
+        "containerSelector": "#scr-pix",
+        "text": "Pix — QR Code e Copia e Cola",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 212,
+          "y": 781,
+          "width": 415.11,
+          "height": 38
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "div.pix-option > div:nth-of-type(2) > div:nth-of-type(2)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 212,
+          "top": 819,
+          "right": 487.83,
+          "bottom": 856,
+          "width": 275.83,
+          "height": 37
+        },
+        "containerSelector": "#scr-pix",
+        "text": "Valor exato: R$ 30,00",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 212,
+          "y": 819,
+          "width": 275.83,
+          "height": 37
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "#btn-gerar-pix",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 382.83,
+          "top": 1149,
+          "right": 517.17,
+          "bottom": 1188,
+          "width": 134.34,
+          "height": 39
+        },
+        "containerSelector": "#btn-copy-pix",
+        "text": "Gerar Pix",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 382.83,
+          "y": 1149,
+          "width": 134.34,
+          "height": 39
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 30,
+        "selector": "#toast-wa > div:nth-of-type(1) > span:nth-of-type(2)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 190,
+          "top": 430.5,
+          "right": 470.8,
+          "bottom": 467.5,
+          "width": 280.8,
+          "height": 37
+        },
+        "containerSelector": "#scr-wa-receipt > div:nth-of-type(1)",
+        "text": "WhatsApp · Sorteiaê",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 190,
+          "y": 430.5,
+          "width": 280.8,
+          "height": 37
+        },
+        "firstSeen": 30,
+        "lastSeen": 30,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          30
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 30,
+        "selector": "#toast-wa > span:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 513.42,
+          "top": 431,
+          "right": 736,
+          "bottom": 468,
+          "width": 222.58,
+          "height": 37
+        },
+        "containerSelector": "#scr-wa-receipt > div:nth-of-type(1)",
+        "text": "Comprovante ✓",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 513.42,
+          "y": 431,
+          "width": 222.58,
+          "height": 37
+        },
+        "firstSeen": 30,
+        "lastSeen": 30,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          30
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 30,
+        "selector": "div.paid-title",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 178.23,
+          "top": 856,
+          "right": 721.75,
+          "bottom": 906,
+          "width": 543.52,
+          "height": 50
+        },
+        "containerSelector": "#scr-wa-receipt",
+        "text": "Pagamento confirmado!",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 178.23,
+          "y": 856,
+          "width": 543.52,
+          "height": 50
+        },
+        "firstSeen": 30,
+        "lastSeen": 30,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          30
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 30,
+        "selector": "div.ticket-nums > span:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 306.19,
+          "top": 938,
+          "right": 367.39,
+          "bottom": 983,
+          "width": 61.2,
+          "height": 45
+        },
+        "containerSelector": "#scr-wa-receipt",
+        "text": "005",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 306.19,
+          "y": 938,
+          "width": 61.2,
+          "height": 45
+        },
+        "firstSeen": 30,
+        "lastSeen": 30,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          30
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 30,
+        "selector": "div.ticket-nums > span:nth-of-type(2)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 419.39,
+          "top": 938,
+          "right": 480.59,
+          "bottom": 983,
+          "width": 61.2,
+          "height": 45
+        },
+        "containerSelector": "#scr-wa-receipt",
+        "text": "012",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 419.39,
+          "y": 938,
+          "width": 61.2,
+          "height": 45
+        },
+        "firstSeen": 30,
+        "lastSeen": 30,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          30
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 30,
+        "selector": "div.ticket-nums > span:nth-of-type(3)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 532.59,
+          "top": 938,
+          "right": 593.8,
+          "bottom": 983,
+          "width": 61.2,
+          "height": 45
+        },
+        "containerSelector": "#scr-wa-receipt",
+        "text": "018",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 36
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/flow.html",
+        "bbox": {
+          "x": 532.59,
+          "y": 938,
+          "width": 61.2,
+          "height": 45
+        },
+        "firstSeen": 30,
+        "lastSeen": 30,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          30
+        ]
+      }
+    ],
+    "duration": 36,
+    "samples": [
+      2,
+      6,
+      10,
+      14,
+      18,
+      22,
+      26,
+      30,
+      34
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 50,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      2,
+      10,
+      18,
+      26,
+      34
+    ],
+    "checked": 78,
+    "passed": 78
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "film_silent",
+        "severity": "warning",
+        "message": "This 36 s film has no sound source (no <audio>, no <video> with sound): add a music bed and sounds on the visible actions unless the person asked for silence; see references/sound.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 288
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 1,
+    "findings": [
+      {
+        "code": "audio_none",
+        "severity": "info",
+        "message": "The film has no sound: no clip in it plays audio.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      }
+    ]
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

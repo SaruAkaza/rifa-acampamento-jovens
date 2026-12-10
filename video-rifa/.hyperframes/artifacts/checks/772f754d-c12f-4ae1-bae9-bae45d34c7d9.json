@@ -1,0 +1,836 @@
+{
+  "ok": false,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "gsap_repeated_fromto_without_baseline",
+        "severity": "warning",
+        "message": "2 tl.fromTo() calls target \"#s01-cursor\" with no stable baseline. The last-authored fromTo \"from\" values become the element's resting state for any seek before the first tween actually runs, because GSAP applies fromTo from-values at authoring time (immediateRender), not at tween position.",
+        "selector": "#s01-cursor",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\TI Prevent\\Documents\\Projetos\\rifa-acampamento-jovens\\video-rifa\\compositions\\s01-whatsapp.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add `immediateRender: false` to every fromTo except the earliest-positioned one (at 2.65s), so pre-first-tween seeks keep its \"from\" values. A hiding `tl.set(..., 0)` baseline trips gsap_timeline_set_initial_hide, and a `gsap.set` authored before the fromTo calls is overwritten by them."
+      }
+    ],
+    "filesScanned": 7
+  },
+  "runtime": {
+    "ok": false,
+    "errorCount": 2,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "http_error",
+        "severity": "error",
+        "message": "404 loading assets/fonts/237112afbd3190a4-s.p.woff2",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "35",
+          "data-width": "1080",
+          "data-height": "1920"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "http://127.0.0.1:62518/assets/fonts/237112afbd3190a4-s.p.woff2"
+      },
+      {
+        "code": "request_failed",
+        "severity": "error",
+        "message": "Failed to load assets/fonts/237112afbd3190a4-s.p.woff2: net::ERR_ABORTED",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "35",
+          "data-width": "1080",
+          "data-height": "1920"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "http://127.0.0.1:62518/assets/fonts/237112afbd3190a4-s.p.woff2"
+      }
+    ]
+  },
+  "layout": {
+    "ok": false,
+    "errorCount": 5,
+    "warningCount": 5,
+    "infoCount": 4,
+    "findings": [
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 9.722,
+        "selector": "div.app-nav > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 147.22,
+          "top": 461.13,
+          "right": 190.77,
+          "bottom": 501.13,
+          "width": 43.55,
+          "height": 40
+        },
+        "containerSelector": "div.camp-title",
+        "text": "SO",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s02-premios.html",
+        "bbox": {
+          "x": 147.22,
+          "y": 461.13,
+          "width": 43.55,
+          "height": 40
+        },
+        "firstSeen": 9.19,
+        "lastSeen": 10.754,
+        "occurrences": 10,
+        "heldMs": 1564,
+        "times": [
+          9.19,
+          9.385,
+          9.581,
+          9.722,
+          9.777,
+          9.972,
+          10.168,
+          10.363,
+          10.559,
+          10.754
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 9.722,
+        "selector": "div.app-nav > div:nth-of-type(1) > div:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 203,
+          "top": 458.63,
+          "right": 352.14,
+          "bottom": 503.63,
+          "width": 149.14,
+          "height": 45
+        },
+        "containerSelector": "div.camp-title",
+        "text": "Sorteiaê",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s02-premios.html",
+        "bbox": {
+          "x": 203,
+          "y": 458.63,
+          "width": 149.14,
+          "height": 45
+        },
+        "firstSeen": 9.19,
+        "lastSeen": 10.754,
+        "occurrences": 10,
+        "heldMs": 1564,
+        "times": [
+          9.19,
+          9.385,
+          9.581,
+          9.722,
+          9.777,
+          9.972,
+          10.168,
+          10.363,
+          10.559,
+          10.754
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 9.722,
+        "selector": "div.price-pill",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 601.59,
+          "top": 462.63,
+          "right": 736,
+          "bottom": 499.63,
+          "width": 134.41,
+          "height": 37
+        },
+        "containerSelector": "div.camp-title",
+        "text": "R$ 10,00",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {
+          "data-var-text": "unitPrice"
+        },
+        "sourceFile": "compositions/s02-premios.html",
+        "bbox": {
+          "x": 601.59,
+          "y": 462.63,
+          "width": 134.41,
+          "height": 37
+        },
+        "firstSeen": 9.19,
+        "lastSeen": 10.754,
+        "occurrences": 10,
+        "heldMs": 1564,
+        "times": [
+          9.19,
+          9.385,
+          9.581,
+          9.722,
+          9.777,
+          9.972,
+          10.168,
+          10.363,
+          10.559,
+          10.754
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 27.374,
+        "selector": "div.bank-left > span:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 193,
+          "top": 469.41,
+          "right": 455.73,
+          "bottom": 506.41,
+          "width": 262.73,
+          "height": 37
+        },
+        "containerSelector": "div.status-pill-wait",
+        "text": "Banco · Pix enviado",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s05-pix-confirmado.html",
+        "bbox": {
+          "x": 193,
+          "y": 469.41,
+          "width": 262.73,
+          "height": 37
+        },
+        "firstSeen": 27.374,
+        "lastSeen": 28.156,
+        "occurrences": 5,
+        "heldMs": 782,
+        "times": [
+          27.374,
+          27.57,
+          27.765,
+          27.961,
+          28.156
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 27.374,
+        "selector": "span.bank-val",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 564.81,
+          "top": 469.91,
+          "right": 737,
+          "bottom": 506.91,
+          "width": 172.19,
+          "height": 37
+        },
+        "containerSelector": "div.status-pill-wait",
+        "text": "R$ 30,00 ✓",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s05-pix-confirmado.html",
+        "bbox": {
+          "x": 564.81,
+          "y": 469.91,
+          "width": 172.19,
+          "height": 37
+        },
+        "firstSeen": 27.374,
+        "lastSeen": 28.156,
+        "occurrences": 5,
+        "heldMs": 782,
+        "times": [
+          27.374,
+          27.57,
+          27.765,
+          27.961,
+          28.156
+        ]
+      },
+      {
+        "selector": "#s01-headline",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s01-whatsapp.html",
+        "bbox": {
+          "x": 124,
+          "y": 286,
+          "width": 620.44,
+          "height": 79
+        },
+        "time": 1.944,
+        "rect": {
+          "left": 124,
+          "top": 286,
+          "right": 744.44,
+          "bottom": 365,
+          "width": 620.44,
+          "height": 79
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Chegou o link da rifa!",
+        "message": "<h1> \"Chegou o link da rifa!\" is outside the safe area: YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 1.944,
+        "lastSeen": 1.944,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          1.944
+        ]
+      },
+      {
+        "selector": "#s02-title",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s02-premios.html",
+        "bbox": {
+          "x": 120,
+          "y": 287,
+          "width": 468.64,
+          "height": 134.31
+        },
+        "time": 5.833,
+        "rect": {
+          "left": 120,
+          "top": 287,
+          "right": 588.64,
+          "bottom": 421.31,
+          "width": 468.64,
+          "height": 134.31
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "1. Abra e veja os prêmios",
+        "message": "<h2> \"1. Abra e veja os prêmios\" is outside the safe area: YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 5.833,
+        "lastSeen": 9.722,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          5.833,
+          9.722
+        ]
+      },
+      {
+        "selector": "#s03-title",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s03-numeros.html",
+        "bbox": {
+          "x": 120,
+          "y": 287,
+          "width": 441.81,
+          "height": 134.31
+        },
+        "time": 13.611,
+        "rect": {
+          "left": 120,
+          "top": 287,
+          "right": 561.81,
+          "bottom": 421.31,
+          "width": 441.81,
+          "height": 134.31
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "2. Escolha seus números",
+        "message": "<h2> \"2. Escolha seus números\" is outside the safe area: YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 13.611,
+        "lastSeen": 17.5,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          13.611,
+          17.5
+        ]
+      },
+      {
+        "selector": "#s04-title",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s04-checkout.html",
+        "bbox": {
+          "x": 120,
+          "y": 287,
+          "width": 582.98,
+          "height": 134.31
+        },
+        "time": 21.389,
+        "rect": {
+          "left": 120,
+          "top": 287,
+          "right": 702.98,
+          "bottom": 421.31,
+          "width": 582.98,
+          "height": 134.31
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "3. Preencha e gere o Pix",
+        "message": "<h2> \"3. Preencha e gere o Pix\" is outside the safe area: YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 21.389,
+        "lastSeen": 21.389,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          21.389
+        ]
+      },
+      {
+        "selector": "#s05-title",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s05-pix-confirmado.html",
+        "bbox": {
+          "x": 120,
+          "y": 287,
+          "width": 651.14,
+          "height": 134.31
+        },
+        "time": 25.278,
+        "rect": {
+          "left": 120,
+          "top": 287,
+          "right": 771.14,
+          "bottom": 421.31,
+          "width": 651.14,
+          "height": 134.31
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "4. Pague e confirme na hora!",
+        "message": "<h2> \"4. Pague e confirme na hora!\" is outside the safe area: YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 25.278,
+        "lastSeen": 29.167,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          25.278,
+          29.167
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 9.722,
+        "selector": "div.app-nav > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 147.22,
+          "top": 461.13,
+          "right": 190.77,
+          "bottom": 501.13,
+          "width": 43.55,
+          "height": 40
+        },
+        "containerSelector": "div.ticket-box",
+        "text": "SO",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 5,
+          "end": 11
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/s02-premios.html",
+        "bbox": {
+          "x": 147.22,
+          "y": 461.13,
+          "width": 43.55,
+          "height": 40
+        },
+        "firstSeen": 9.722,
+        "lastSeen": 9.722,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.722
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 9.722,
+        "selector": "div.app-nav > div:nth-of-type(1) > div:nth-of-type(2)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 203,
+          "top": 458.63,
+          "right": 352.14,
+          "bottom": 503.63,
+          "width": 149.14,
+          "height": 45
+        },
+        "containerSelector": "div.ticket-box",
+        "text": "Sorteiaê",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 5,
+          "end": 11
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/s02-premios.html",
+        "bbox": {
+          "x": 203,
+          "y": 458.63,
+          "width": 149.14,
+          "height": 45
+        },
+        "firstSeen": 9.722,
+        "lastSeen": 9.722,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.722
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 9.722,
+        "selector": "div.price-pill",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 601.59,
+          "top": 462.63,
+          "right": 736,
+          "bottom": 499.63,
+          "width": 134.41,
+          "height": 37
+        },
+        "containerSelector": "div.ticket-box",
+        "text": "R$ 10,00",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 5,
+          "end": 11
+        },
+        "dataAttributes": {
+          "data-var-text": "unitPrice"
+        },
+        "sourceFile": "compositions/s02-premios.html",
+        "bbox": {
+          "x": 601.59,
+          "y": 462.63,
+          "width": 134.41,
+          "height": 37
+        },
+        "firstSeen": 9.722,
+        "lastSeen": 9.722,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.722
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 9.722,
+        "selector": "#s02-scroll",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 123,
+          "top": 417.63,
+          "right": 777,
+          "bottom": 1104.02,
+          "width": 654,
+          "height": 686.39
+        },
+        "containerSelector": "#s02-app",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 120,
+          "top": 432.63,
+          "right": 780,
+          "bottom": 1240,
+          "width": 660,
+          "height": 807.38
+        },
+        "overflow": {
+          "top": 15
+        },
+        "dataAttributes": {},
+        "sourceFile": "compositions/s02-premios.html",
+        "bbox": {
+          "x": 123,
+          "y": 417.63,
+          "width": 654,
+          "height": 686.39
+        },
+        "firstSeen": 9.722,
+        "lastSeen": 9.722,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.722
+        ]
+      }
+    ],
+    "duration": 35,
+    "samples": [
+      1.944,
+      5.833,
+      9.722,
+      13.611,
+      17.5,
+      21.389,
+      25.278,
+      29.167,
+      33.056
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 14,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 3,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "contrast_aa_failure",
+        "severity": "warning",
+        "message": "Contrast is 2.28:1; WCAG AA requires 3:1.",
+        "text": "003",
+        "fg": "rgb(148,163,184)",
+        "bg": "rgb(238,242,246)",
+        "ratio": 2.28,
+        "requiredRatio": 3,
+        "suggestedColor": "rgb(127,140,158)",
+        "large": true,
+        "selector": "div > div:nth-of-type(4) > div > div > div > div:nth-of-type(2) > div:nth-of-type(3)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s03-numeros.html",
+        "bbox": {
+          "x": 457,
+          "y": 529.625,
+          "width": 141,
+          "height": 86
+        },
+        "time": 17.5,
+        "times": [
+          17.5
+        ]
+      },
+      {
+        "code": "contrast_aa_failure",
+        "severity": "warning",
+        "message": "Contrast is 2.28:1; WCAG AA requires 3:1.",
+        "text": "007",
+        "fg": "rgb(148,163,184)",
+        "bg": "rgb(238,242,246)",
+        "ratio": 2.28,
+        "requiredRatio": 3,
+        "suggestedColor": "rgb(127,140,158)",
+        "large": true,
+        "selector": "div > div:nth-of-type(4) > div > div > div > div:nth-of-type(2) > div:nth-of-type(7)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s03-numeros.html",
+        "bbox": {
+          "x": 457,
+          "y": 629.625,
+          "width": 141,
+          "height": 86
+        },
+        "time": 17.5,
+        "times": [
+          17.5
+        ]
+      },
+      {
+        "code": "contrast_aa_failure",
+        "severity": "warning",
+        "message": "Contrast is 2.28:1; WCAG AA requires 3:1.",
+        "text": "011",
+        "fg": "rgb(148,163,184)",
+        "bg": "rgb(238,242,246)",
+        "ratio": 2.28,
+        "requiredRatio": 3,
+        "suggestedColor": "rgb(127,140,158)",
+        "large": true,
+        "selector": "div > div:nth-of-type(4) > div > div > div > div:nth-of-type(2) > div:nth-of-type(11)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s03-numeros.html",
+        "bbox": {
+          "x": 457,
+          "y": 729.625,
+          "width": 141,
+          "height": 86
+        },
+        "time": 17.5,
+        "times": [
+          17.5
+        ]
+      }
+    ],
+    "enabled": true,
+    "samples": [
+      1.944,
+      9.722,
+      17.5,
+      25.278,
+      33.056
+    ],
+    "checked": 63,
+    "passed": 60
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 2,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 2 text elements stay under it for 0.5 s or more, the smallest \"JM\" at 24 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "JM",
+        "selector": "div.wa-avatar",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s01-whatsapp.html",
+        "bbox": {
+          "x": 156.66,
+          "y": 424.02,
+          "width": 38.67,
+          "height": 33
+        },
+        "time": 0,
+        "times": [
+          0,
+          3.5
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 4.875,
+        "elements": [
+          {
+            "selector": "div.wa-avatar",
+            "text": "JM",
+            "fontPx": 24,
+            "time": 0,
+            "seconds": 4.875
+          },
+          {
+            "selector": "div.wa-preview-domain",
+            "text": "acampamento.ifbsistemas.cloud",
+            "fontPx": 26.88,
+            "time": 3.5,
+            "seconds": 1.375
+          }
+        ]
+      },
+      {
+        "code": "film_silent",
+        "severity": "warning",
+        "message": "This 35 s film has no sound source (no <audio>, no <video> with sound): add a music bed and sounds on the visible actions unless the person asked for silence; see references/sound.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 280
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 1,
+    "findings": [
+      {
+        "code": "audio_none",
+        "severity": "info",
+        "message": "The film has no sound: no clip in it plays audio.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      }
+    ]
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

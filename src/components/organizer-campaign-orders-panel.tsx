@@ -107,6 +107,50 @@ export function OrganizerCampaignOrdersPanel({
 
   const isFirstMount = useRef(true);
 
+  async function handleAssignSeller(order: OrganizerOrderItem, sellerId: string) {
+    setBusyOrderId(order.id);
+    setFeedback(null);
+    try {
+      const response = await fetch(`/api/organizador/pedidos/${order.id}/vendedor`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sellerId: sellerId || null }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        order?: OrganizerOrderItem;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok || !payload?.order) {
+        setFeedback({
+          type: "error",
+          text: payload?.error?.message ?? "Não foi possível atribuir o vendedor.",
+        });
+        return;
+      }
+
+      setPanel((prev) => ({
+        ...prev,
+        orders: prev.orders.map((item) =>
+          item.id === payload.order!.id ? payload.order! : item,
+        ),
+      }));
+      setFeedback({
+        type: "success",
+        text: payload.order.seller
+          ? `Vendedor "${payload.order.seller.name}" atribuído ao Pedido ${order.publicCode}.`
+          : `Vendedor removido do Pedido ${order.publicCode}.`,
+      });
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Falha de conexão ao atribuir vendedor.",
+      });
+    } finally {
+      setBusyOrderId(null);
+    }
+  }
+
   const fetchPanel = useCallback(
     async (activeFilters: FilterState) => {
       setLoadingList(true);
@@ -557,6 +601,34 @@ export function OrganizerCampaignOrdersPanel({
                       <p>
                         WhatsApp enviado em {formatDateTimeBr(order.whatsappSentAt)}
                       </p>
+                    ) : null}
+                    {panel.campaign.canEdit && panel.sellers.length > 0 ? (
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <label
+                          htmlFor={`seller-select-${order.id}`}
+                          className="font-medium text-[#122620]"
+                        >
+                          Vendedor:
+                        </label>
+                        <select
+                          id={`seller-select-${order.id}`}
+                          disabled={busyOrderId === order.id}
+                          value={order.seller?.id ?? ""}
+                          onChange={(event) =>
+                            handleAssignSeller(order, event.target.value)
+                          }
+                          className="rounded-lg border border-[#DCE3DC] bg-white px-2.5 py-1 text-xs text-[#122620]"
+                        >
+                          <option value="">Sem vendedor</option>
+                          {panel.sellers.map((seller) => (
+                            <option key={seller.id} value={seller.id}>
+                              {seller.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : order.seller ? (
+                      <p>Vendedor: {order.seller.name}</p>
                     ) : null}
                   </div>
 

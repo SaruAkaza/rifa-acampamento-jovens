@@ -1,0 +1,159 @@
+[span] Sorteiaê
+[a] Campanhas
+[a] Meus Números
+[a] Organizador
+[a] ← Voltar às campanhas
+[a] Meus Números
+[h1] Acampamento de Jovens 2027
+[p] Ação para abençoar o Acampamento de Jovens 2027 da Manancial — concorra a um combo artesanal da CakessMaju!
+[span] Valor por número
+[span] R$ 10,00
+[span] YouTube
+[h1] Acampamento de Jovens 2027
+[p] Ação para abençoar o Acampamento de Jovens 2027 da Manancial — concorra a um combo artesanal da CakessMaju!
+[span] Valor por número
+[span] R$ 10,00
+[h2] Prêmio do sorteio
+[span] 1º lugar
+[p] Combo especial preparado artesanalmente pela CakessMaju, contendo 2 delícias para o ganhador escolher os sabores:
+
+1 Empadão tamanho M (recheio à escolha: Frango com Requeijão ou Frango Cremoso);
+1 Bolo gourmet com cobertura de chocolate (sabor à escolha: Mesclado, Cenoura, Baunilha, Milho ou Fubá).
+
+A entrega/retirada será combinada diretamente com o ganhador logo após o sorteio, tudo fresquinho feito sob encomenda pela @CakessMaju.
+[h2] Sobre a causa
+[p] Toda a arrecadação desta campanha será destinada ao Acampamento de Jovens 2027, ajudando a custear inscrições, alimentação e transporte da nossa juventude. Cada número escolhido faz diferença real para que nenhum jovem fique de fora. Participe, compartilhe com a família e abençoe essa causa!
+[h2] Regra do sorteio
+[p] O sorteio será realizado exclusivamente entre os números com pagamento confirmado, através do sistema de sorteio auditável da campanha, assim que a meta de números for preenchida ou na data anunciada pela coordenação. O número sorteado e o nome do ganhador ficam registrados publicamente nesta página.
+[span] Contadores em tempo real
+[span] 100
+[dt] Disponíveis
+[dt] Reservados
+[dt] Pagos
+[h2] Escolha rápida
+[p] Selecione números disponíveis de forma aleatória (até
+[p] por pedido).
+[button] aleatório
+[button] aleatório
+[button] aleatório
+[label] Quantidade para Escolha rápida
+[button] Escolher aleatórios
+[button] Todos
+[span] 100
+[button] Disponíveis
+[button] Reservados
+[button] Pagos
+[span] Disponível
+[span] Selecionado
+[span] Reservado
+[span] Pago
+[button] 001
+[button] 002
+[button] 003
+[button] 004
+[button] 005
+[button] 006
+[button] 007
+[button] 008
+[button] 009
+[button] 010
+[button] 011
+[button] 012
+[button] 013
+[button] 014
+[button] 015
+[button] 016
+[button] 017
+[button] 018
+[button] 019
+[button] 020
+[button] 021
+[button] 022
+[button] 023
+[button] 024
+[button] 025
+[button] 026
+[button] 027
+[button] 028
+[button] 029
+[button] 030
+[button] 031
+[button] 032
+[button] 033
+[button] 034
+[button] 035
+[button] 036
+[button] 037
+[button] 038
+[button] 039
+[button] 040
+[button] 041
+[button] 042
+[button] 043
+[button] 044
+[button] 045
+[button] 046
+[button] 047
+[button] 048
+[button] 049
+[button] 050
+[button] 051
+[button] 052
+[button] 053
+[button] 054
+[button] 055
+[button] 056
+[button] 057
+[button] 058
+[button] 059
+[button] 060
+[button] 061
+[button] 062
+[button] 063
+[button] 064
+[button] 065
+[button] 066
+[button] 067
+[button] 068
+[button] 069
+[button] 070
+[button] 071
+[button] 072
+[button] 073
+[button] 074
+[button] 075
+[button] 076
+[button] 077
+[button] 078
+[button] 079
+[button] 080
+[button] 081
+[button] 082
+[button] 083
+[button] 084
+[button] 085
+[button] 086
+[button] 087
+[button] 088
+[button] 089
+[button] 090
+[button] 091
+[button] 092
+[button] 093
+[button] 094
+[button] 095
+[button] 096
+[button] 097
+[button] 098
+[button] 099
+[button] 100
+[p] Números selecionados:
+[span] (máx.
+[p] Valor total:
+[strong] R$ 0,00
+[p] Clique nos números disponíveis ou use a Escolha rápida para montar seu pedido.
+[span] Sorteiaê
+[a] Termos de Uso
+[a] Privacidade (LGPD)
+[span] Desenvolvido por
+[a] Matheus Izaias (@SaruAkaza)

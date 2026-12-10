@@ -266,6 +266,7 @@ export interface ValidatedCampaignData {
   cardMaxInstallments: number;
   goalCents: number | null;
   showSellerRanking: boolean;
+  allowSellerSelfRegistration: boolean;
   combos: CampaignComboInput[];
   coverImageUrl: string | null;
   pixKey: string | null;
@@ -594,6 +595,7 @@ export function validateCampaignInput(
       cardMaxInstallments,
       goalCents,
       showSellerRanking: Boolean(input.showSellerRanking),
+      allowSellerSelfRegistration: input.allowSellerSelfRegistration !== false,
       combos: validatedCombos,
       coverImageUrl,
       pixKey,

@@ -1,0 +1,80 @@
+<!doctype html>
+<html
+  lang="pt-BR"
+  data-composition-variables='[
+    {"id":"campaignTitle","type":"string","label":"Título da Campanha","default":"Acampamento de Jovens 2027"},
+    {"id":"unitPrice","type":"string","label":"Valor por Número","default":"R$ 10,00"},
+    {"id":"brandGreen","type":"color","label":"Verde Marca","default":"#146c43"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --brandGreen: #146c43;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #f4f6f3;
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #f4f6f3;
+      }
+      #bg-texture {
+        position: absolute;
+        inset: 0;
+        background-image:
+          radial-gradient(circle at 20% 15%, rgba(20, 108, 67, 0.06) 0%, transparent 45%),
+          radial-gradient(circle at 85% 82%, rgba(194, 106, 10, 0.06) 0%, transparent 45%),
+          linear-gradient(to right, rgba(15, 35, 27, 0.03) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(15, 35, 27, 0.03) 1px, transparent 1px);
+        background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+        z-index: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="36"
+      data-width="1080"
+      data-height="1920"
+    >
+      <div id="bg-texture"></div>
+
+      <div
+        id="flow"
+        data-composition-id="flow"
+        data-composition-src="compositions/flow.html"
+        data-start="0"
+        data-duration="36"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 1"
+      ></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

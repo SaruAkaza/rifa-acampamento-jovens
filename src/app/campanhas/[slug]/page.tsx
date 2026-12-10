@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CampaignGallery } from "@/components/campaign-gallery";
 import { CampaignNumberWorkspace } from "@/components/campaign-number-workspace";
+import { PublicSellerSignup } from "@/components/public-seller-signup";
 import { formatCurrencyBrl } from "@/core";
 import { getSeededCore } from "@/lib/core";
 import { isVideoEmbedUrl } from "@/lib/media-embed";
@@ -204,6 +205,9 @@ export default async function CampaignDetailPage(props: {
                     ))}
                   </ol>
                 </div>
+              ) : null}
+              {campaign.status === "ACTIVE" && campaign.allowSellerSelfRegistration ? (
+                <PublicSellerSignup campaignSlug={campaign.slug} />
               ) : null}
             </div>
           </div>

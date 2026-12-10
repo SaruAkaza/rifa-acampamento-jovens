@@ -86,6 +86,7 @@ model Campaign {
   cardMaxInstallments          Int                @default(12)
   goalCents                    Int?
   showSellerRanking            Boolean            @default(false)
+  allowSellerSelfRegistration  Boolean            @default(true)
   coverImageUrl                String?
   pixKey                       String?
   pixReceiverName              String?

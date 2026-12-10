@@ -216,6 +216,7 @@ export interface PublicCampaignDetail {
   cardFeeBasisPoints: number;
   cardMaxInstallments: number;
   showSellerRanking: boolean;
+  allowSellerSelfRegistration: boolean;
   combos: CampaignComboItem[];
   sellerRanking: PublicCampaignSellerRankingItem[];
   organization: PublicOrganizationSummary | null;
@@ -397,6 +398,7 @@ export interface OrganizerCampaignDetail {
   cardMaxInstallments: number;
   goalCents: number | null;
   showSellerRanking: boolean;
+  allowSellerSelfRegistration: boolean;
   combos: CampaignComboItem[];
   pixKey: string | null;
   pixReceiverName: string | null;
@@ -431,6 +433,7 @@ export interface CampaignMutationInput {
   cardMaxInstallments?: number;
   goalCents?: number | null;
   showSellerRanking?: boolean;
+  allowSellerSelfRegistration?: boolean;
   combos?: CampaignComboInput[];
   coverImageUrl?: string | null;
   pixKey?: string | null;
@@ -664,6 +667,7 @@ export interface OrganizerOrderItem {
   createdAt: string;
   expiresAt: string;
   paidAt: string | null;
+  seller: { id: string; name: string; code: string } | null;
   confirmedByOrganizer: { id: string; name: string } | null;
   whatsappStatus: WhatsappDeliveryStatus;
   whatsappSentAt: string | null;
@@ -683,6 +687,7 @@ export interface OrganizerCampaignOrdersPanel {
   campaign: OrganizerCampaignSummary;
   indicators: OrganizerCampaignOrdersIndicators;
   orders: OrganizerOrderItem[];
+  sellers: CampaignSellerItem[];
 }
 
 export interface WhatsappConfirmationResult {
@@ -877,6 +882,15 @@ export interface Core {
     campaignId: string,
     sellerId: string,
   ): Promise<CoreResult<{ removed: true }>>;
+  registerPublicCampaignSeller(
+    campaignSlug: string,
+    input: { name: string },
+  ): Promise<CoreResult<CampaignSellerItem>>;
+  assignOrderSeller(
+    actorOrganizerId: string,
+    orderId: string,
+    sellerId: string | null,
+  ): Promise<CoreResult<OrganizerOrderItem>>;
   listOrganizerCampaigns(
     actorOrganizerId: string,
   ): Promise<CoreResult<OrganizerCampaignSummary[]>>;
