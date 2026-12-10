@@ -47,6 +47,7 @@ export function OrganizerOrganizationsManager({
     maxActiveCampaigns: string;
   } | null>(null);
   const [savingBrand, setSavingBrand] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const [memberDrafts, setMemberDrafts] = useState<
     Record<string, { organizerId: string; role: OrganizationRole }>
@@ -314,6 +315,56 @@ export function OrganizerOrganizationsManager({
     }
   }
 
+  async function handleLogoUpload(
+    event: React.ChangeEvent<HTMLInputElement>,
+    target: "create" | "edit",
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setUploadingLogo(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/organizador/uploads", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        url?: string;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok || !payload?.url) {
+        if (target === "create") {
+          setCreateError(payload?.error?.message ?? "Não foi possível enviar a logo.");
+        } else if (editingOrgId) {
+          setOrgFeedback((prev) => ({
+            ...prev,
+            [editingOrgId]: {
+              type: "error",
+              text: payload?.error?.message ?? "Não foi possível enviar a logo.",
+            },
+          }));
+        }
+        return;
+      }
+
+      if (target === "create") {
+        setLogoUrl(payload.url);
+      } else if (editDraft) {
+        setEditDraft({ ...editDraft, logoUrl: payload.url });
+      }
+    } catch {
+      if (target === "create") {
+        setCreateError("Falha de conexão ao enviar a logo.");
+      }
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
   function canManageOrg(orgId: string): boolean {
     if (currentOrganizer.isSuperAdmin) return true;
     return currentOrganizer.organizations.some(
@@ -413,16 +464,25 @@ export function OrganizerOrganizationsManager({
                 htmlFor="org-logo"
                 className="mb-1.5 block text-sm font-medium text-[#122620]"
               >
-                URL da Logo (opcional)
+                Logo da Organização (opcional)
               </label>
-              <input
-                id="org-logo"
-                type="url"
-                value={logoUrl}
-                onChange={(event) => setLogoUrl(event.target.value)}
-                placeholder="https://.../logo.png"
-                className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
-              />
+              <div className="space-y-2">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  disabled={uploadingLogo}
+                  onChange={(e) => handleLogoUpload(e, "create")}
+                  className="block w-full text-xs text-[#4C6057] file:mr-3 file:rounded-lg file:border-0 file:bg-[#146C43] file:px-3 py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-[#0F5434]"
+                />
+                <input
+                  id="org-logo"
+                  type="text"
+                  value={logoUrl}
+                  onChange={(event) => setLogoUrl(event.target.value)}
+                  placeholder="Ou cole a URL da Logo (https://...)"
+                  className="w-full rounded-xl border border-[#E2E8E2] bg-white px-3.5 py-2.5 text-sm text-[#122620] outline-none focus:border-[#166534]"
+                />
+              </div>
             </div>
 
             <div>
@@ -620,15 +680,24 @@ export function OrganizerOrganizationsManager({
                       placeholder="Descrição pública"
                       className="rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
                     />
-                    <input
-                      type="url"
-                      value={editDraft.logoUrl}
-                      onChange={(e) =>
-                        setEditDraft({ ...editDraft, logoUrl: e.target.value })
-                      }
-                      placeholder="URL da Logo (https://...)"
-                      className="rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
-                    />
+                    <div className="space-y-1.5">
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        disabled={uploadingLogo}
+                        onChange={(e) => handleLogoUpload(e, "edit")}
+                        className="block w-full text-xs text-[#4C6057] file:mr-2.5 file:rounded-lg file:border-0 file:bg-[#146C43] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-white hover:file:bg-[#0F5434]"
+                      />
+                      <input
+                        type="text"
+                        value={editDraft.logoUrl}
+                        onChange={(e) =>
+                          setEditDraft({ ...editDraft, logoUrl: e.target.value })
+                        }
+                        placeholder="Ou cole a URL da Logo (https://...)"
+                        className="w-full rounded-lg border border-[#E2E8E2] bg-white px-3 py-2 text-xs text-[#122620]"
+                      />
+                    </div>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
