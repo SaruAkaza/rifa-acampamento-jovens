@@ -49,10 +49,18 @@ function buildWhatsappNotifier() {
   if (!baseUrl || !apiKey || !instance) {
     return undefined;
   }
+  const rawCooldown = process.env.EVOLUTION_COOLDOWN_MS?.trim();
+  const parsedCooldown = rawCooldown ? Number(rawCooldown) : NaN;
+  const cooldownMs =
+    Number.isFinite(parsedCooldown) && parsedCooldown >= 0
+      ? parsedCooldown
+      : undefined;
+
   return createEvolutionWhatsappNotifier({
     baseUrl,
     apiKey,
     instance,
+    cooldownMs,
   });
 }
 

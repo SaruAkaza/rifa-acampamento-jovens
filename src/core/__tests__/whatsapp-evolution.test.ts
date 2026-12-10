@@ -88,6 +88,49 @@ describe("Evolution API & Confirmação Automática de WhatsApp", () => {
     ).rejects.toThrow(/Evolution API respondeu 401/);
   });
 
+  it("serializa disparos simultâneos respeitando o cooldown configurado e continua a fila mesmo após erro em um envio", async () => {
+    let fakeNow = 1_000;
+    const sleepCalls: number[] = [];
+    const dispatchedOrder: string[] = [];
+
+    const notifier = createEvolutionWhatsappNotifier({
+      baseUrl: "https://evo.exemplo.org",
+      apiKey: "segredo-evo",
+      instance: "sorteiae",
+      cooldownMs: 20_000,
+      nowImpl: () => fakeNow,
+      sleepImpl: async (ms) => {
+        sleepCalls.push(ms);
+        fakeNow += ms;
+      },
+      fetchImpl: async (_input, init) => {
+        const body = JSON.parse(String(init?.body)) as { number: string; text: string };
+        dispatchedOrder.push(body.number);
+        if (body.number === "5511000000002") {
+          return new Response("Temporary error", { status: 503 });
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 201 });
+      },
+    });
+
+    const p1 = notifier.send({ to: "5511000000001", text: "Pedido 1" });
+    const p2 = notifier.send({ to: "5511000000002", text: "Pedido 2" });
+    const p3 = notifier.send({ to: "5511000000003", text: "Pedido 3" });
+
+    const results = await Promise.allSettled([p1, p2, p3]);
+
+    expect(results[0].status).toBe("fulfilled");
+    expect(results[1].status).toBe("rejected");
+    expect(results[2].status).toBe("fulfilled");
+    expect(dispatchedOrder).toEqual([
+      "5511000000001",
+      "5511000000002",
+      "5511000000003",
+    ]);
+    // 1º envio é imediato; 2º e 3º aguardam 20s cada
+    expect(sleepCalls).toEqual([20_000, 20_000]);
+  });
+
   it("envia confirmação automática no WhatsApp na primeira baixa, marca whatsappStatus=SENT e evita duplicidade na confirmação idempotente", async () => {
     const now = new Date("2026-10-01T14:30:00.000Z");
     const sentMessages: WhatsappMessage[] = [];
