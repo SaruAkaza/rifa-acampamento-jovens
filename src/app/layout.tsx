@@ -4,6 +4,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, DM_Sans, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -58,6 +59,7 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
+      suppressHydrationWarning
       className={`${bricolage.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
     >
       <body className="flex min-h-screen flex-col antialiased">
@@ -99,6 +101,7 @@ export default function RootLayout({
               >
                 Organizador
               </Link>
+              <ThemeToggle />
             </nav>
           </div>
         </header>

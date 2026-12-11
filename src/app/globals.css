@@ -17,6 +17,18 @@
   --stone-slate-bg: #eef2f6;
 }
 
+html.dark {
+  color-scheme: dark;
+  filter: invert(0.92) hue-rotate(180deg);
+  background-color: #0b0f0d;
+}
+
+html.dark img,
+html.dark video,
+html.dark iframe {
+  filter: invert(1) hue-rotate(180deg) grayscale(1);
+}
+
 body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
