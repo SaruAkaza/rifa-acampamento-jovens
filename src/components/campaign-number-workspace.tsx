@@ -92,12 +92,27 @@ export function CampaignNumberWorkspace({
     if (typeof window === "undefined") {
       return;
     }
+    const storageKey = `campanha:ref:${campaignSlug}`;
     const params = new URLSearchParams(window.location.search);
-    const ref = params.get("ref")?.trim();
-    if (ref) {
-      setSellerCode(ref);
+    const refFromUrl = params.get("ref")?.trim();
+    if (refFromUrl) {
+      setSellerCode(refFromUrl);
+      try {
+        window.sessionStorage.setItem(storageKey, refFromUrl);
+      } catch {
+        // Ignore storage errors in private mode.
+      }
+      return;
     }
-  }, []);
+    try {
+      const savedRef = window.sessionStorage.getItem(storageKey)?.trim();
+      if (savedRef) {
+        setSellerCode(savedRef);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [campaignSlug]);
 
   const isActive = campaignStatus === "ACTIVE";
 
