@@ -1,6 +1,10 @@
 # Sorteiaê: plataforma de campanhas e ações entre amigos
 
+[![CI](https://github.com/SaruAkaza/rifa-acampamento-jovens/actions/workflows/ci.yml/badge.svg)](https://github.com/SaruAkaza/rifa-acampamento-jovens/actions/workflows/ci.yml) [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-2f7d5b)](LICENSE)
+
 Aplicação web multi-campanhas para organizar ações entre amigos e arrecadações comunitárias. O sistema controla reserva atômica de números, geração de cobranças Pix e cartão, conferência de pedidos e apuração auditável de sorteios.
+
+![Página de uma campanha de demonstração no Sorteiaê](docs/media/campanha.png)
 
 ## Recursos principais
 
